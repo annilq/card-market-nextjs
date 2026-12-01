@@ -314,9 +314,9 @@ export function HighValueStrip({
         <img
           src="/high_price.png"
           alt={t('highValueBuys')}
-          width={205}
-          height={86}
-          className="h-10 w-auto md:h-20"
+          width={348}
+          height={91}
+          className="h-12 w-auto md:h-[91px]"
         />
         <Link
           href={localizeHref('/cards?nd=1', locale)}
