@@ -119,8 +119,11 @@ export const Cards: CollectionConfig = {
           },
           filterOptions: ({ siblingData }) => {
             const ipId = relId((siblingData as { ip?: unknown } | undefined)?.ip)
-            // 没选 IP 时返回 false（Payload 会转成空结果），否则下拉会把全部系列一次性拉出来。
-            return ipId ? { ip: { equals: ipId } } : false
+            // 没选 IP 时返回 true（不过滤），让列表筛选的「系列 等于」能列出全部系列。
+            // 返回 false 会被 Payload 转成 { id: { exists: false } }，筛选值下拉必然为空。
+            // 编辑页的下拉仍由 CascadingRelationshipField 前置锁定，未选 IP 时选不了系列；
+            // 选了 IP 后这里仍按 IP 收窄，提交校验也继续生效。
+            return ipId ? { ip: { equals: ipId } } : true
           },
         },
         {
