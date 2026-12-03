@@ -97,13 +97,14 @@ export function CardModal({
         </button>
 
         <div className="w-[47%] shrink-0">
-          <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-surface-2">
+          <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-surface-2 p-2">
             {src ? (
               // 加载占位 + 淡入由 CardImage 统一处理（媒体走 S3 签名 302，用原生 <img>）。
+              // contain + 内边距：与列表卡/首页横条卡一致，完整显示卡面不裁切。
               <CardImage
                 src={src}
                 alt={img?.alt || card.name}
-                imgClassName="object-cover"
+                imgClassName="object-contain"
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center text-xs text-hint">

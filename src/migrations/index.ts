@@ -17,6 +17,7 @@ import * as migration_20261114_000000_card_status_color from './20261114_000000_
 import * as migration_20261116_000000_stop_buyback from './20261116_000000_stop_buyback';
 import * as migration_20261117_000000_sub_series_ip from './20261117_000000_sub_series_ip';
 import * as migration_20261123_000000_drop_card_dedupe_key from './20261123_000000_drop_card_dedupe_key';
+import * as migration_20261203_000000_optional_sub_series from './20261203_000000_optional_sub_series';
 
 export const migrations = [
   {
@@ -113,5 +114,10 @@ export const migrations = [
     up: migration_20261123_000000_drop_card_dedupe_key.up,
     down: migration_20261123_000000_drop_card_dedupe_key.down,
     name: '20261123_000000_drop_card_dedupe_key',
+  },
+  {
+    up: migration_20261203_000000_optional_sub_series.up,
+    down: migration_20261203_000000_optional_sub_series.down,
+    name: '20261203_000000_optional_sub_series',
   },
 ];

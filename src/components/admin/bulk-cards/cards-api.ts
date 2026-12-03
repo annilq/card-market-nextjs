@@ -81,7 +81,8 @@ export type CardPayload = {
   name: string
   ip: number
   series: number
-  subSeries: number
+  /** 可留空：只有两层的 IP 不需要子系列，后台「等于 无」筛选会命中这些卡。 */
+  subSeries?: number
   rarity: number
   cardStatus: number
   images: number[]
@@ -100,7 +101,9 @@ export function toCardPayload(draft: CardDraft, mediaId: number): CardPayload {
     name: draft.name.trim(),
     ip: draft.ipId as number,
     series: draft.seriesId as number,
-    subSeries: draft.subSeriesId as number,
+    // 子系列可留空：传 undefined 让 Payload 存成真正的 NULL，
+    // 这样后台「等于 无」筛选才能命中这些卡。
+    ...(draft.subSeriesId != null ? { subSeries: draft.subSeriesId } : {}),
     rarity: draft.rarityId as number,
     cardStatus: draft.cardStatusId as number,
     images: [mediaId],

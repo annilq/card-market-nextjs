@@ -348,7 +348,7 @@ function cardFilter(query: CardQuery): Where[] {
 
 /** 卡牌列表：级联筛选 + 价格区间 + 关键词（卡名 / 编号）+ 排序 + 分页。
  * depth 1 已足够（列表只需要 IP/系列/子系列/稀有度的 name，嵌套一层即可），
- * 并用 unstable_cache 缓存 60 秒——不同筛选/分页/关键词组合各自独立缓存，
+ * 并用 unstable_cache 缓存 30 分钟——不同筛选/分页/关键词组合各自独立缓存，
  * 重复浏览（包括客户端页面跳转）命中缓存后不再打数据库。 */
 export const getCards = unstable_cache(
   async (query: CardQuery = {}): Promise<CardListResult> => {
@@ -373,10 +373,11 @@ export const getCards = unstable_cache(
     }
   },
   // unstable_cache 默认已把函数参数（query）纳入缓存键，不同筛选/分页/关键词组合各自独立缓存。
-  // 列表筛选组合多、写频率低，后台改完由 afterChange 钩子主动失效；缓存放 1 小时。
-  // 版本号在排序规则变更时递增：Data Cache 会跨部署保留，不换键的话旧排序最多再服务 1 小时。
-  ['cards-sort-v2'],
-  { revalidate: 3600, tags: ['cards'] },
+  // 后台改完由 afterChange 钩子主动失效；30 分钟是硬上限，保证即使失效没传达到
+  // 某个实例（多实例部署），深页也最多半小时就会回源，不会再出现「改价两小时后还是旧价」。
+  // 版本号在排序规则 / 缓存策略变更时递增：Data Cache 会跨部署保留，不换键会继续吃旧缓存。
+  ['cards-sort-v3'],
+  { revalidate: 1800, tags: ['cards'] },
 )
 
 /**
@@ -427,8 +428,8 @@ export const getHomeCards = unstable_cache(
     }
   },
   // 与 getCards 区分开：两者的默认排序规则不同，不能共用缓存条目。
-  ['home-cards-v1'],
-  { revalidate: 3600, tags: ['cards'] },
+  ['home-cards-v2'],
+  { revalidate: 1800, tags: ['cards'] },
 )
 
 export const getCard = unstable_cache(
@@ -441,9 +442,10 @@ export const getCard = unstable_cache(
       return null
     }
   },
-  // unstable_cache 默认已把函数参数（id）纳入缓存键。后台改完由 afterChange 钩子主动失效。
+  // unstable_cache 默认已把函数参数（id）纳入缓存键。后台改完由 afterChange 钩子主动失效；
+  // 与列表一致，30 分钟硬上限兜底，避免详情页长期停留在旧价格。
   undefined,
-  { revalidate: 86400, tags: ['cards'] },
+  { revalidate: 1800, tags: ['cards'] },
 )
 
 /** 首页「最新上架」。 */
@@ -466,9 +468,9 @@ export const getHighValueCards = unstable_cache(
     })
     return result.docs.map((doc) => toCardView(doc, false))
   },
-  ['high-value-cards'],
-  // 与 getCards 共用 cards 标签，后台改完由 afterChange 钩子主动失效。
-  { revalidate: 3600, tags: ['cards'] },
+  ['high-value-cards-v2'],
+  // 与 getCards 共用 cards 标签，后台改完由 afterChange 钩子主动失效；30 分钟硬上限兜底。
+  { revalidate: 1800, tags: ['cards'] },
 )
 
 /** 筛选用维度：IP → 系列 → 子系列，外加稀有度与卡牌状态。缓存 5 分钟——它出现在

@@ -31,9 +31,9 @@ export const SubSeries: CollectionConfig = {
     defaultColumns: ['name', 'series', 'sort', 'enabled'],
     group: { zh: '分类', en: 'Taxonomy', ja: '分類' },
     description: {
-      zh: '子系列必填：只有两层的 IP 也要建空壳占位，否则组合唯一约束会因 SQL NULL 失效。',
-      en: 'Required even for two-level IPs: NULL breaks the composite unique constraint.',
-      ja: '2階層のIPでも必須（NULL は一意制約に参加しないため）。',
+      zh: '第三层分类。卡牌可以不填子系列（列表筛选「等于 无」可查出这些卡）；只有两层的 IP 无需再建空壳占位。',
+      en: 'Third-level taxonomy. Cards may leave this empty (filter "equals none" finds them); two-level IPs no longer need a placeholder.',
+      ja: '第3階層の分類。カードは未設定でも可（一覧の「なし」フィルターで抽出できます）。2階層のIPでも空壳レコードは不要です。',
     },
   },
   access: {

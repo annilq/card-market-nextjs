@@ -7,10 +7,11 @@ export type CardDraftErrors = Partial<Record<keyof CardDraft, string>>
 const TAXONOMY_FIELDS = [
   ['ipId', 'bulk.error.ip'],
   ['seriesId', 'bulk.error.series'],
-  ['subSeriesId', 'bulk.error.subSeries'],
   ['rarityId', 'bulk.error.rarity'],
   ['cardStatusId', 'bulk.error.cardStatus'],
 ] as const satisfies readonly (readonly [keyof CardDraft, AdminMessageKey])[]
+
+// 子系列是可选维度：只有两层的 IP 不需要空壳占位卡，批量导入同样允许留空。
 
 export function validateCardDraft(draft: CardDraft, t: AdminT): CardDraftErrors {
   const errors: CardDraftErrors = {}

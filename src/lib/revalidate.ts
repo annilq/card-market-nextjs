@@ -22,11 +22,12 @@ import type {
 export function revalidateOnChange(tags: string[]): void {
   // 非 Next 渲染上下文（脚本）直接跳过缓存失效，不影响数据写入。
   if (!workAsyncStorage.getStore()) return
-  // 第二个参数 'max'：失效后采用 stale-while-revalidate，旧内容先立即返回、
-  // 后台静默回源刷新。后台改完到前台看到新内容有极短延迟，对卡牌目录 / 公告这类
-  // 内容完全可接受，同时避免了 updateTag 的「写后即读」阻塞。
+  // expire: 0 = 硬失效：下次请求阻塞回源，不再先返回旧内容。
+  // 之前用 'max'（stale-while-revalidate），第一次访问往往仍拿到旧价格，
+  // 冷门深页（第 7/8 页）可能几小时都停在过期数据上。这里用 Next 16 文档
+  // 推荐的 Route Handler 写法（updateTag 仅限 Server Action，不适用后台 REST 写入）。
   for (const tag of tags) {
-    revalidateTag(tag, 'max')
+    revalidateTag(tag, { expire: 0 })
   }
 }
 

@@ -41,7 +41,7 @@ rarities (稀有度) ────────────── cards ──┘ 
 ```
 
 - `cards`：`name` / `ip_id` / `series_id` / `sub_series_id` / `rarity_id` / `code` / `price` / `images`(M2M) / `description` / `is_high_value` / `card_status`(裸卡|有包装) / `status`(草稿|已发布|已归档)。
-- **组合唯一约束**：`(ip_id, series_id, sub_series_id, code)`（子系列必填，否则 SQL NULL 让唯一约束失效）。
+- **组合唯一约束**：旧版有 `(ip_id, series_id, sub_series_id, code)`，因 SQL NULL 不进唯一索引曾要求子系列必填；该约束已在 20261123 迁移删除，子系列现在可留空。
 - `messages` 使用**自定义工单枚举**（新 / 已处理 / 已归档 / 已标记垃圾），刻意不使用内容集合的发布状态。
 - 索引：`cards.name` / `cards.code` 的 `pg_trgm` GIN 索引（中文子串模糊匹配）。
 

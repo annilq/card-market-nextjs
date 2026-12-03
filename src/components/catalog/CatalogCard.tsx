@@ -6,7 +6,7 @@
 // 铺在页面底色上；买取标压在图角，标题/状态+编号/价格构成三行文字。
 //
 // 设计实测（1920 画板，内容列 1200）：
-//   8 列 gap 8；图位 143×200（5:7，object-cover）；图下 12 文字；
+//   8 列 gap 8；图位 143×200（5:7，object-contain 完整显示，四周浅灰留边）；图下 12 文字；
 //   标题两行、状态徽章排在编号前面、价格 24 加粗右对齐；行距 24。
 //   标题设计是 16/20，这里按需求放大到 18/22 加粗。稀有度不展示
 //   （列表里没有这个字段的位置）。
@@ -61,15 +61,16 @@ export function CatalogCard({
       className="group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-muted flex flex-col"
     >
       <div className="bg-surface p-0.5 md:p-1">
-        {/* 图位锁定设计稿的 5:7：固定 200px 高在窄屏会把竖版卡面上下裁掉 15%–25%。 */}
-        <div className="relative aspect-[5/7] w-full overflow-hidden">
+        {/* 图位锁定设计稿的 5:7，与首页横条卡一致：浅灰图框 + 内边距 +
+            object-contain，让不同宽高比的卡面都完整显示，不再上下裁切。 */}
+        <div className="relative aspect-[5/7] w-full overflow-hidden bg-[#fafafa] p-1.5 dark:bg-surface-2 md:p-2">
           {src ? (
             <CardImage
               src={src}
               alt={img?.alt || card.name}
               loading={priority ? 'eager' : 'lazy'}
               fetchPriority={priority ? 'high' : 'auto'}
-              imgClassName="object-cover transition-transform duration-200 ease-out group-hover:scale-[1.03] motion-reduce:transform-none"
+              imgClassName="object-contain transition-transform duration-200 ease-out group-hover:scale-[1.03] motion-reduce:transform-none"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-[10px] text-hint md:text-sm">

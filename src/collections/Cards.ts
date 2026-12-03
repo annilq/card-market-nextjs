@@ -128,7 +128,10 @@ export const Cards: CollectionConfig = {
           label: { zh: '子系列', en: 'Sub-series', ja: 'サブシリーズ' },
           type: 'relationship',
           relationTo: 'sub-series',
-          required: true,
+          // 允许留空：只有两层的 IP 不需要虚构一个子系列。原先要求必填只是为了
+          // 让已废弃的组合唯一键参加计算（SQL NULL 不进唯一索引），该键在
+          // 20261123 迁移里已删除。留空后列表筛选的「等于 无」才会真的查到数据。
+          required: false,
           index: true,
           // 前置链：IP → 系列。任一未选时点击都会提示先补哪一级。
           admin: {
@@ -144,8 +147,9 @@ export const Cards: CollectionConfig = {
           },
           filterOptions: ({ siblingData }) => {
             const seriesId = relId((siblingData as { series?: unknown } | undefined)?.series)
-            // 没选系列时不列全量子系列；选了系列就只列它的子系列，下拉不会堆无关数据。
-            return seriesId ? { series: { equals: seriesId } } : false
+            // 没选系列时列出全部子系列：子系列现在是可选的，运营需要先看清
+            // 有哪些可选值才能决定「留空」；选了系列后仍只列该系列的子系列。
+            return seriesId ? { series: { equals: seriesId } } : true
           },
         },
       ],
