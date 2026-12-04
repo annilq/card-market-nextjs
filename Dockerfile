@@ -32,4 +32,10 @@ COPY --from=deps /app/node_modules/sharp ./node_modules/sharp
 COPY --from=builder /app/src/migrations ./src/migrations
 RUN mkdir -p media
 EXPOSE 3100
-CMD ["node", "server.js"]
+# 允许 64KB 请求头（Node 默认 16KB）。
+# 后台反复「列表 → 详情 → 返回」时，浏览器会同时带上 payload-token、主题 cookie、
+# Next 的 next-router-state-tree 等头；长期使用的浏览器上还可能有旧域名留下的
+# cookie。一旦整块超过 Node 默认的 16KB，请求在进入应用之前就被节点以
+# 431 Request Header Fields Too Large 拒绝，中间件与页面代码都看不到这次请求。
+# 放到 Node 启动参数而不是应用代码里：这是传输层限制，没有应用层的位置能兜住。
+CMD ["node", "--max-http-header-size=65536", "server.js"]
