@@ -50,5 +50,21 @@
     "tailwindcss": "^4.1.16",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
-  }
+  },
+  "description": "用 **Payload CMS 3** 重新实现 [koduckya](../card-market)（原 TanStack Start + Directus）的全部业务功能， 用于对比两套技术栈的开发效率与部署方案。数据库同为 **PostgreSQL 17**。",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/annilq/card-market-nextjs.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/annilq/card-market-nextjs/issues"
+  },
+  "homepage": "https://github.com/annilq/card-market-nextjs#readme"
 }

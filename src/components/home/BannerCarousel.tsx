@@ -217,7 +217,7 @@ export function BannerCarousel({ banners }: { banners: BannerView[] }) {
                 alt={b.title || 'banner'}
                 loading={i === 0 ? 'eager' : 'lazy'}
                 fetchPriority={i === 0 ? 'high' : 'auto'}
-                className="absolute inset-0 h-full w-full object-cover"
+                className="absolute inset-0 h-full w-full object-contain"
               />
             )}
             {/* 标题与描述文字层暂时隐藏，先只展示轮播图。 */}
