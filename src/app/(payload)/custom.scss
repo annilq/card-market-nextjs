@@ -790,6 +790,69 @@ select {
   flex-shrink: 0;
 }
 
+/* 「卖价」列（PriceCell）：千分位数值 + 铅笔按钮，点开就地编辑。
+   输入框宽度只够放下六位日元；更大的金额在编辑时横向滚动。 */
+.admin-pricecell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.admin-pricecell__value {
+  font-variant-numeric: tabular-nums;
+}
+.admin-pricecell__value--empty {
+  color: var(--theme-elevation-450);
+  font-size: 12px;
+  font-style: italic;
+}
+.admin-pricecell__edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--style-radius-s, 6px);
+  background-color: transparent;
+  color: var(--theme-elevation-500);
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+}
+.admin-pricecell__edit:hover {
+  border-color: var(--theme-border-color);
+  background-color: var(--theme-elevation-100);
+  color: var(--theme-elevation-1000);
+}
+.admin-pricecell__edit:focus-visible {
+  outline: 2px solid var(--theme-success-500);
+  outline-offset: 1px;
+}
+.admin-pricecell__icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.admin-pricecell__input {
+  width: 110px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--theme-border-color);
+  border-radius: var(--style-radius-s, 6px);
+  background-color: var(--theme-input-bg);
+  color: var(--theme-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.admin-pricecell__input:focus {
+  outline: 2px solid var(--theme-success-500);
+  outline-offset: -1px;
+}
+/* 表单里的价格输入保留原生 number 字段的外观，只补等宽数字。 */
+.admin-price-field__input {
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- 7c. 不减额买取列表 ----------
    与「卡牌」集合列表共用同一套表面：面板 + 1px 描边 + 圆角，表头一条带子，
    行间发丝线，hover 用 elevation-50。排序控件收进一列，跟图标按钮同一套尺寸。 */

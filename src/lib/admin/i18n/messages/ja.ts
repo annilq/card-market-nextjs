@@ -226,6 +226,12 @@ export const ja = {
   'link.openUnpublished': 'リンクを開く（未公開）',
   'link.unpublishedHint': '未公開のためフロントでは表示されません',
 
+  'price.edit': '価格を変更',
+  'price.input': '価格を入力',
+  'price.updated': '価格を ¥{price} に更新しました',
+  'price.updateFailed': '価格の更新に失敗しました。もう一度お試しください',
+  'price.notSet': '未設定',
+
   'taxonomy.filteredHint': '選択した「{parent}」の{field}のみ表示しています',
   'taxonomy.clearHint': '「{field}」を変更すると、選択済みの下位分類がクリアされます',
   'taxonomy.chooseFirst': '先に「{missing}」を選択してから「{field}」を選択してください',

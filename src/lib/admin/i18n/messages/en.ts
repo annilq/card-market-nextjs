@@ -222,6 +222,12 @@ export const en: Record<AdminMessageKey, string> = {
   'link.openUnpublished': 'Open link (not published)',
   'link.unpublishedHint': 'Not published, hidden from the public site',
 
+  'price.edit': 'Edit price',
+  'price.input': 'Enter price',
+  'price.updated': 'Price updated to ¥{price}',
+  'price.updateFailed': 'Failed to update price. Try again.',
+  'price.notSet': 'Not set',
+
   'taxonomy.filteredHint': 'Showing only {field} under the selected "{parent}"',
   'taxonomy.clearHint': 'Changing "{field}" clears the selected child categories',
   'taxonomy.chooseFirst': 'Select "{missing}" before "{field}"',

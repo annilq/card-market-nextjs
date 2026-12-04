@@ -217,6 +217,12 @@ export const zh: Record<AdminMessageKey, string> = {
   'link.openUnpublished': '打开链接（当前未发布）',
   'link.unpublishedHint': '当前未发布，前台看不到',
 
+  'price.edit': '修改价格',
+  'price.input': '输入价格',
+  'price.updated': '价格已改为 ¥{price}',
+  'price.updateFailed': '价格更新失败，请重试',
+  'price.notSet': '未设置',
+
   'taxonomy.filteredHint': '仅显示所选「{parent}」下的{field}',
   'taxonomy.clearHint': '切换「{field}」会自动清空已选的下级分类',
   'taxonomy.chooseFirst': '请先选择「{missing}」，再选择「{field}」',

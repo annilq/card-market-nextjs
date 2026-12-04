@@ -181,7 +181,16 @@ export const Cards: CollectionConfig = {
           label: { zh: '卖价', en: 'Price', ja: '販売価格' },
           type: 'number',
           index: true,
-          admin: { width: '33%', step: 1 },
+          admin: {
+            width: '33%',
+            step: 1,
+            placeholder: { zh: '如 1,500', en: 'e.g. 1,500', ja: '例 1,500' },
+            components: {
+              // 列表：千分位 + 铅笔就地编辑；表单：允许逗号输入与显示。
+              Cell: '@/components/admin/PriceCell#PriceCell',
+              Field: '@/components/admin/PriceField#PriceField',
+            },
+          },
         },
       ],
     },
