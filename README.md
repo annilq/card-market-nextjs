@@ -61,6 +61,7 @@ docker compose exec app npm run seed          # 可选：种子数据
   出现这种情况就停掉 dev、`rm -rf .next` 再重启。
 - **故障排查**：遇到打不开、超时或后台报错，先按 [docs/09-operations-runbook.md](docs/09-operations-runbook.md)
   的顺序取证，再重启。
+- **开发 FAQ**：本地开发、Payload/S3、构建部署的常见问题见 [docs/10-faq.md](docs/10-faq.md)。
 
 ```
 src/
