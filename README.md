@@ -59,6 +59,8 @@ docker compose exec app npm run seed          # 可选：种子数据
 - **不要在 `next dev` 运行时跑 `next build`**：两者共用 `.next/`，生产构建会覆盖 dev 已编译的 chunk，
   之后 dev 页面引用的 CSS / JS chunk 会整片 500（表现是页面无样式、控制台一堆资源加载失败）。
   出现这种情况就停掉 dev、`rm -rf .next` 再重启。
+- **故障排查**：遇到打不开、超时或后台报错，先按 [docs/09-operations-runbook.md](docs/09-operations-runbook.md)
+  的顺序取证，再重启。
 
 ```
 src/
@@ -165,8 +167,26 @@ docs/                           分析与对比文档
 健康检查端点：`src/app/api/health/route.ts` → `GET /api/health`，
 验证「Next + Payload + PostgreSQL」整条链路，正常 200、异常 500。
 
+### 4. 主机指标与自动重启 — cron
+
+`deploy/card-market-ops.cron` 安装到 `/etc/cron.d/` 后：
+
+- `scripts/vps-health-snapshot.sh` 每 5 分钟记录负载、内存、磁盘、app 重启次数、
+  TCP/数据库连接数、健康检查与公网首页耗时到 `/var/log/card-market/health.log`；
+- `scripts/vps-autoheal.sh` 每分钟检查，app 处于 Docker `unhealthy` 时自动重启
+  （10 分钟冷却，日志在 `/var/log/card-market/autoheal.log`）。
+
+安装与字段说明见 [docs/09-operations-runbook.md](docs/09-operations-runbook.md) 第 8 节。
+
 ### 反代与暴露
 
-`app` / `logs` / `uptime` 现在分别绑在 `3100` / `127.0.0.1:8080` / `127.0.0.1:3001`。
-`logs` 和 `uptime` 只绑本地，**务必用 VPS 上已有的 nginx/caddy 反代 + 鉴权**后再暴露公网，别裸奔。
-新服务上线：`docker compose up -d --build`（也会把 Sentry 的 instrumentation 编进 standalone 镜像）。
+`app` 只发布到 `127.0.0.1:3100`，公网入口是 `caddy` 的 80/443；`logs` 和 `uptime`
+分别绑 `127.0.0.1:8080` / `127.0.0.1:3001`，不要直接暴露公网。
+
+Caddy 不是官方 `caddy:2` 镜像：`Caddyfile` 用了 `rate_limit`，镜像由
+`caddy/Dockerfile` 用 xcaddy 构建。访问日志（JSON，滚动）写在 `caddy_data` 卷的
+`/data/access.log`；`/admin*` 与 `/api/*` 按 IP 限流（排除媒体与健康检查），
+登录接口更严。详见 [docs/09-operations-runbook.md](docs/09-operations-runbook.md) 第 8.3 节。
+
+新服务上线：`docker compose up -d --build`（同时构建 app 与 caddy，并把 Sentry 的
+instrumentation 编进 standalone 镜像）。

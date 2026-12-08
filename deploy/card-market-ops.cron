@@ -1,0 +1,11 @@
+# /etc/cron.d/card-market-ops
+# 安装：install -m 0644 deploy/card-market-ops.cron /etc/cron.d/card-market-ops
+# 说明见 docs/09-operations-runbook.md 第 8 节。
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# 每 5 分钟记录一次主机 / 容器健康快照 → /var/log/card-market/health.log
+*/5 * * * * root /bin/sh /srv/card-market/scripts/vps-health-snapshot.sh >/dev/null 2>&1
+
+# 每分钟检查一次：app 处于 unhealthy 时自动重启（带 10 分钟冷却）
+* * * * * root /bin/sh /srv/card-market/scripts/vps-autoheal.sh >/dev/null 2>&1

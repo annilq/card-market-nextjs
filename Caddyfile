@@ -2,12 +2,83 @@
 # Caddy 首次启动会为 koduckya.jp 和 www.koduckya.jp 自动申请 Let's Encrypt 证书并自动续期。
 # 显式转发 Host / X-Forwarded-*，让 src/lib/site-url.ts 的 getOrigin() 读到真实域名。
 # 默认域名是 www，canonical / OG / sitemap 都跟随请求 host，所以无需改代码或 env。
+#
+# 本配置依赖 mholt/caddy-ratelimit（rate_limit 指令）。官方 caddy:2 镜像不含该模块，
+# 镜像由 caddy/Dockerfile 用 xcaddy 构建；改动 Caddyfile 前先看 docs/09-operations-runbook.md。
+{
+	# 服务器级超时：app 卡住时不让连接被永久占用。
+	# - read_body / read_header：限制慢请求（slowloris）。
+	# - write_idle / write：响应写不出去时及时断开。已经发出的 200 不会被改写，
+	#   但连接和 goroutine 不会一直挂着。
+	servers {
+		timeouts {
+			read_body 30s
+			read_header 15s
+			write_idle 30s
+			write 120s
+			idle 5m
+		}
+	}
+}
+
 www.koduckya.jp {
 	encode gzip
+
+	# 访问日志：JSON 行写入 caddy_data 卷，自动滚动。
+	# 取证：docker compose exec caddy tail -n 200 /data/access.log
+	log {
+		output file /data/access.log {
+			roll_size 50MiB
+			roll_keep 10
+			roll_keep_for 720h
+		}
+		format json
+	}
+
+	# 按客户端 IP 限流，超限返回 429 + Retry-After。
+	# - admin_api_per_ip：后台与 API；排除 /api/media/*（前台图片全走它）
+	#   和 /api/health（Uptime Kuma / 探针会定期请求）。
+	# - login_per_ip：登录与找回密码单独收紧，降低口令爆破。
+	rate_limit {
+		zone admin_api_per_ip {
+			match {
+				path /admin* /api/*
+				not path /api/media/* /api/health
+			}
+			key {remote_host}
+			# 600 次/分（10/s）：后台上传一批卡牌会连续打 /api/media 与 /api/cards，
+			# 阈值太低会误伤正常操作。扫描器通常远高于此，仍会被挡住。
+			events 600
+			window 1m
+			ipv6_prefix 64
+		}
+		zone login_per_ip {
+			match {
+				path /api/users/login /api/users/forgot-password /api/users/reset-password
+			}
+			key {remote_host}
+			events 20
+			window 1m
+			ipv6_prefix 64
+		}
+		log_key
+	}
+
 	reverse_proxy app:3100 {
 		header_up Host {host}
 		header_up X-Forwarded-Host {host}
 		header_up X-Forwarded-Proto https
+
+		# 上游超时：
+		# - dial_timeout：连不上 app 时快速失败。
+		# - response_header_timeout：等响应头的上限。
+		# - read_timeout：收到响应头后，两次读到数据的最大间隔。app 先吐 HTML
+		#   骨架再卡在数据库上时，由它中断上游读取，避免请求无限挂起。
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 30s
+			read_timeout 45s
+		}
 	}
 }
 

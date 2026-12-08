@@ -37,6 +37,14 @@ import { b2ClientUploadsPlugin } from '@/lib/s3/b2-client-uploads'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+/** 读取整数环境变量；空字符串 / 非数字回退默认值，方便用 env 调池参数。 */
+function intEnv(name: string, fallback: number): number {
+  const raw = process.env[name]
+  if (raw == null || raw.trim() === '') return fallback
+  const value = Number(raw)
+  return Number.isFinite(value) ? value : fallback
+}
+
 // S3 / B2 客户端配置：s3Storage 与 B2 兼容插件必须共用同一份 endpoint / region /
 // credentials，否则重签出的 URL 与浏览器实际请求的签名对不上。
 // requestHandler 必须显式带上 s3Storage 默认的 agent 选项：插件把 config 展开在
@@ -144,8 +152,63 @@ export default buildConfig({
     Messages,
   ],
   globals: [SiteSettings],
+  /**
+   * pg-pool 在空闲连接出错时会 emit('error')；没有监听器时 Node 会把未处理的
+   * 'error' 事件当成异常并退出进程。Payload / drizzle 没有挂这个监听器，这里补上：
+   * 单条连接失效由连接池在下次取用时重建，不应该让整个应用崩溃。
+   * onInit 在 db.init()/connect() 之后执行，此时 payload.db.pool 已就绪。
+   */
+  onInit: (payload) => {
+    const pool = (
+      payload.db as unknown as {
+        pool?: { on: (event: 'error', listener: (err: unknown) => void) => unknown }
+      }
+    ).pool
+    pool?.on('error', (err) => {
+      payload.logger.error({ err }, 'postgres pool idle client error')
+    })
+  },
   db: postgresAdapter({
-    pool: { connectionString: process.env.DATABASE_URI ?? '' },
+    /**
+     * 连接池超时配置（2026-12-04 卡死事件的关键止血项）。
+     *
+     * 根因是批量上传时 media create 先在事务里占住连接、再回读/回传 B2（见
+     * docs/09-operations-runbook.md 的 §11.2/§12）；这里不能消除根因，但能保证
+     * 「池被占满」时快速失败，而不是让整个站无限等待。
+     *
+     * 之前只传了 connectionString，等同于所有超时都用默认值/无限制：
+     * 数据库连接一旦半死或连接池耗尽，请求会无限等待，表现为页面先出骨架再卡住，
+     * 只有重启进程才能恢复。这里的每一项都对应一种「本来会挂到天荒地老」的场景：
+     *
+     * - connectionTimeoutMillis：从池里拿连接 / 新建连接的最长等待。池耗尽或 DB
+     *   不可达时快速失败，让 /api/health 返回 500 而不是挂起。
+     * - statement_timeout：服务端语句超时。查询最多跑 2 分钟，锁等待被服务端中断。
+     *   需要跑超长迁移时可用 DB_STATEMENT_TIMEOUT_MS=0 临时关闭（0 = 不设置）。
+     * - lock_timeout：等锁最多 15 秒。避免一个未提交事务把其他读请求一起拖住。
+     * - query_timeout：客户端等待结果的上限，略大于 statement_timeout，让服务端
+     *   先返回明确的错误。
+     * - idle_in_transaction_session_timeout：事务内空闲 60 秒由服务端断开，防止
+     *   「idle in transaction」长期持锁。
+     * - idleTimeoutMillis / maxLifetimeSeconds：空闲连接回收 + 连接最长存活时间，
+     *   避免长期复用已经半死的 TCP 连接。
+     * - keepAlive：更早发现对端消失。
+     *
+     * 所有值都可用环境变量覆盖，不需要改代码。
+     */
+    pool: {
+      connectionString: process.env.DATABASE_URI ?? '',
+      max: intEnv('DB_POOL_MAX', 10),
+      connectionTimeoutMillis: intEnv('DB_CONNECT_TIMEOUT_MS', 5000),
+      idleTimeoutMillis: intEnv('DB_IDLE_TIMEOUT_MS', 30000),
+      maxLifetimeSeconds: intEnv('DB_MAX_LIFETIME_SECONDS', 1800),
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10000,
+      statement_timeout: intEnv('DB_STATEMENT_TIMEOUT_MS', 120000),
+      query_timeout: intEnv('DB_QUERY_TIMEOUT_MS', 130000),
+      lock_timeout: intEnv('DB_LOCK_TIMEOUT_MS', 15000),
+      idle_in_transaction_session_timeout: intEnv('DB_IDLE_TX_TIMEOUT_MS', 60000),
+      application_name: process.env.DB_APPLICATION_NAME || 'koduckya-app',
+    },
     // 关掉 dev 模式的自动 schema push：它会把不在 Payload 模型里的数据库对象一并删掉
     // （实测：手建的 pg_trgm GIN 索引在每次 dev 启动后被 DROP）。
     // 关掉之后，schema 变更一律走 `payload migrate:create && payload migrate`。

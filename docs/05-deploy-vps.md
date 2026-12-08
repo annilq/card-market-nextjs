@@ -248,6 +248,15 @@ VPS 内网 IP 是 `172.16.0.3`，走 `enp3s0`。用 `postgres/postgres` 试探�
 **回滚。** 记下当前部署的 commit hash。出问题时 `git checkout <hash>` 再跑一次 `deploy.sh`。
 镜像按源码构建，回滚要重新构建，需要几分钟。
 
+**2026-12-05 运维加固（细节见 [09 运维手册](09-operations-runbook.md) 第 8、11 节）。**
+Caddy 由 `caddy/Dockerfile` 用 xcaddy 构建（官方镜像不含 `rate_limit`），新增访问日志、
+`/admin*` 与 `/api/*` 限流、上游响应超时。另加两个 cron：每 5 分钟的指标快照
+（`/var/log/card-market/health.log`）与 `unhealthy` 自动重启
+（`/var/log/card-market/autoheal.log`）。部署方式不变：`deploy.sh` 的
+`docker compose build` 会同时构建 app 与 caddy 两个镜像；caddy 的构建在 compose
+里走 host 网络（Docker bridge 的 MTU 会让 TLS 握手超时），所以本地构建需要
+Docker Desktop 开启 host networking，或者只在 VPS 上构建。
+
 ## 9. 执行清单
 
 | 阶段 | 内容 | 状态 |

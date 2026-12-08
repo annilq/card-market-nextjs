@@ -38,8 +38,19 @@ services:
 
   # HTTPS 反代 + 自动证书。首次启动会为 Caddyfile 里的域名申请 Let's Encrypt。
   # app 的 3100 已收回 loopback，公网只从 80/443 进。
+  #
+  # 镜像不是官方 caddy:2：Caddyfile 用了 rate_limit，需要 caddy/Dockerfile 用
+  # xcaddy 把 mholt/caddy-ratelimit 编进去。`docker compose build` 会一并构建它。
+  #
+  # build.network: host 是 VPS 上验证出来的必需项：bridge 网络 MTU 1500 与
+  # 实际路径 MTU 不一致（2026-12-08 实测），容器里 TCP 能连上但 TLS 握手包被丢，
+  # 表现为 goproxy / proxy.golang.org / github.com 全部超时，xcaddy 无法下载模块。
+  # 用 host 网络构建即可；只影响构建期，运行期 caddy 仍走 compose 网络连 app。
   caddy:
-    image: caddy:2
+    build:
+      context: ./caddy
+      network: host
+    image: card-market-caddy:local
     ports:
       - '80:80'
       - '443:443'
@@ -50,6 +61,12 @@ services:
     restart: unless-stopped
     depends_on:
       - app
+    # 访问日志写 /data/access.log（上面 Caddyfile 配置）；这里限制容器自身 stdout 日志。
+    logging:
+      driver: json-file
+      options:
+        max-size: '20m'
+        max-file: '5'
 
   # 实时查看容器日志（只读 docker.sock，零代码改动）
   logs:
