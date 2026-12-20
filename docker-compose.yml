@@ -89,8 +89,18 @@ services:
     ports:
       - '127.0.0.1:3001:3001'
     restart: unless-stopped
+    # VPS 物理网卡 MTU 是 1442（enp3s0），Docker 默认 bridge 是 1500，导致容器里
+    # 部分外网 TLS 握手超时（实测 smtp.gmail.com:465）。给监控容器单独用低 MTU 网络。
+    networks:
+      - uptime_net
     depends_on:
       - app
+
+networks:
+  uptime_net:
+    driver: bridge
+    driver_opts:
+      com.docker.network.driver.mtu: '1400'
 
 volumes:
   media:
