@@ -1,9 +1,8 @@
 import { timingSafeEqual } from 'node:crypto'
 
-import { getPayloadClient } from '@/lib/payload'
-import { CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD, matchCardAgainstLibrary, parseCardMatchRequest, type CardLibraryEntry } from '@/lib/card-match'
-import { CARD_FINGERPRINT_VERSION, isCardImageFingerprint, type CardImageFingerprint } from '@/lib/card-image-fingerprint'
-import type { Card, Media } from '@/payload-types'
+import { CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD, matchCardAgainstLibrary, parseCardMatchRequest } from '@/lib/card-match'
+import { loadCardMatchLibrary } from '@/lib/card-match-library'
+import { CARD_FINGERPRINT_VERSION } from '@/lib/card-image-fingerprint'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -27,63 +26,10 @@ function authorized(request: Request): Response | null {
   return null
 }
 
-function toMedia(value: unknown): Media | null {
-  return value && typeof value === 'object' ? (value as Media) : null
-}
-
-function toLibraryEntry(card: Card, requestUrl: string): CardLibraryEntry {
-  const images = (Array.isArray(card.images) ? card.images : [])
-    .map(toMedia)
-    .filter((media): media is Media => media !== null)
-  const firstImage = images[0] ?? null
-  const relativeUrl = firstImage?.sizes?.card?.url ?? firstImage?.url ?? null
-  let imageUrl: string | null = null
-  if (relativeUrl) {
-    try {
-      imageUrl = new URL(relativeUrl, requestUrl).toString()
-    } catch {
-      imageUrl = relativeUrl
-    }
-  }
-  const stored = Array.isArray(card.imageFingerprints) ? card.imageFingerprints : []
-  const fingerprints = stored.filter((entry): entry is CardImageFingerprint => isCardImageFingerprint(entry))
-  const ip = typeof card.ip === 'object' && card.ip !== null ? card.ip : null
-  const series = typeof card.series === 'object' && card.series !== null ? card.series : null
-  const rarity = typeof card.rarity === 'object' && card.rarity !== null ? card.rarity : null
-  return {
-    id: card.id,
-    name: card.name,
-    code: card.code ?? null,
-    price: card.price ?? null,
-    imageUrl,
-    ipName: ip?.name ?? null,
-    seriesName: series?.name ?? null,
-    rarityName: rarity?.name ?? null,
-    fingerprints: fingerprints.map((entry) => ({
-      version: entry.version,
-      artPHash: entry.artPHash,
-      artDHash: entry.artDHash,
-      fullPHash: entry.fullPHash,
-      palette: entry.palette,
-    })),
-  }
-}
-
-async function loadLibrary(requestUrl: string): Promise<CardLibraryEntry[]> {
-  const payload = await getPayloadClient()
-  const result = await payload.find({
-    collection: 'cards',
-    depth: 1,
-    pagination: false,
-    overrideAccess: true,
-  })
-  return result.docs.map((card) => toLibraryEntry(card, requestUrl))
-}
-
 export async function GET(request: Request): Promise<Response> {
   const denied = authorized(request)
   if (denied) return denied
-  const library = await loadLibrary(request.url)
+  const library = await loadCardMatchLibrary(request.url)
   return Response.json({
     ok: true,
     algorithmVersion: CARD_FINGERPRINT_VERSION,
@@ -105,7 +51,7 @@ export async function POST(request: Request): Promise<Response> {
   const parsed = parseCardMatchRequest(body)
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 })
 
-  const library = await loadLibrary(request.url)
+  const library = await loadCardMatchLibrary(request.url)
   const results = parsed.items.map((item) => matchCardAgainstLibrary(item, library))
   return Response.json({
     algorithmVersion: CARD_FINGERPRINT_VERSION,

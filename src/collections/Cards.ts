@@ -5,6 +5,7 @@ import { moduleRead, roleAction } from '@/access/roles'
 import { linkField, sortField, statusField } from '@/fields/shared'
 import { createAdminT } from '@/lib/admin/i18n'
 import { refreshCardFingerprints } from '@/lib/card-fingerprint-hook'
+import { invalidateCardMatchLibraryCache } from '@/lib/card-match-library'
 import { revalidateHook } from '@/lib/revalidate'
 
 const relId = (value: unknown): string | number | null => {
@@ -82,8 +83,9 @@ export const Cards: CollectionConfig = {
     // 保存前补算卡牌图片视觉指纹（只算缺失项），写入本次保存，不额外发第二次更新。
     beforeChange: [refreshCardFingerprints],
     // 卡牌变动 → 列表/详情缓存 + 筛选维度缓存立即失效（改完秒级生效）。
-    afterChange: [revalidateHook('cards', 'facets')],
-    afterDelete: [revalidateHook('cards', 'facets')],
+    // 匹配库也缓存卡牌摘要，卡牌变更时一并失效。
+    afterChange: [revalidateHook('cards', 'facets'), () => invalidateCardMatchLibraryCache()],
+    afterDelete: [revalidateHook('cards', 'facets'), () => invalidateCardMatchLibraryCache()],
   },
   fields: [
     { name: 'name', label: { zh: '卡牌名称', en: 'Card name', ja: 'カード名' }, type: 'text', required: true, index: true },

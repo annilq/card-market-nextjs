@@ -2,6 +2,7 @@ import { APIError, type Access, type CollectionConfig } from 'payload'
 
 import { moduleRead, roleAction } from '@/access/roles'
 import { createAdminT } from '@/lib/admin/i18n'
+import { invalidateCardMatchLibraryCache } from '@/lib/card-match-library'
 
 const isJxlUpload = (filename: unknown, mimeType: unknown): boolean =>
   (typeof filename === 'string' && /\.jxl$/i.test(filename)) ||
@@ -45,6 +46,8 @@ export const Media: CollectionConfig = {
         return args
       },
     ],
+    afterChange: [() => invalidateCardMatchLibraryCache()],
+    afterDelete: [() => invalidateCardMatchLibraryCache()],
   },
   upload: {
     mimeTypes: ['image/*'],
