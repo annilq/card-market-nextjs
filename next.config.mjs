@@ -15,6 +15,10 @@ const nextConfig = {
   // 返回 200，不再跳转。前台 canonical / OG 本就统一走「无斜杠」绝对地址（见
   // src/lib/site-url.ts 的 absUrl），不会因此产生重复 URL 的 SEO 问题。
   skipTrailingSlashRedirect: true,
+  experimental: {
+    // 安全升级策略：由 next upgrade --agent=security 写入，用于后续升级提醒
+    agentUpgrade: 'security',
+  },
 }
 
 // Sentry 错误上报：DSN / org / project 来自 .env。
