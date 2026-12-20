@@ -19,8 +19,13 @@ export interface CardMatchAttributes {
 }
 
 export interface CardMatchRequestItem {
-  fingerprint: CardImageFingerprint
+  /** 无可用的卡面图片 / 指纹时传 null，退化为纯属性匹配。 */
+  fingerprint: CardImageFingerprint | null
   attributes: CardMatchAttributes
+}
+
+export interface VisualCardMatchRequestItem extends CardMatchRequestItem {
+  fingerprint: CardImageFingerprint
 }
 
 export interface CardLibraryEntry {
@@ -141,13 +146,32 @@ function detectLabelMatch(
   return a === b || a.includes(b) || b.includes(a)
 }
 
+function compactMatchCode(raw: string | null | undefined): string | null {
+  const normalized = normalizeMatchCode(raw)
+  return normalized === null ? null : normalized.replace(/[-_]/g, '')
+}
+
+function detectCodeMatch(
+  attributes: CardMatchAttributes,
+  cardCodeRaw: string | null,
+): boolean | null {
+  const queryCode = compactMatchCode(attributes.collectorNo)
+  const cardCode = compactMatchCode(cardCodeRaw)
+  if (queryCode === null || cardCode === null) return null
+  if (queryCode === cardCode) return true
+  // 采集端 attributes 常把 setCode 与 collectorNo 分开放置，而卡牌 code 是合写形式（如 CP6 094/087）。
+  const setCode = compactMatchCode(attributes.setCode)
+  if (setCode !== null && !queryCode.startsWith(setCode)) {
+    return `${setCode}${queryCode}` === cardCode
+  }
+  return false
+}
+
 function buildAttributeFactors(
   attributes: CardMatchAttributes,
   card: CardLibraryEntry,
 ): { score: number; factors: CardMatchFactors } {
-  const queryCode = normalizeMatchCode(attributes.collectorNo)
-  const cardCode = normalizeMatchCode(card.code)
-  const codeMatch = queryCode !== null && cardCode !== null ? queryCode === cardCode : null
+  const codeMatch = detectCodeMatch(attributes, card.code)
   const nameMatch = detectNameMatch(attributes, card.name)
   const seriesMatch = detectLabelMatch(attributes.series, card.seriesName)
   const rarityMatch = detectLabelMatch(attributes.rarityNormalized ?? attributes.rarity, card.rarityName)
@@ -191,7 +215,7 @@ function buildPriceCheck(
 }
 
 export function matchCardAgainstLibrary(
-  request: CardMatchRequestItem,
+  request: VisualCardMatchRequestItem,
   library: readonly CardLibraryEntry[],
 ): CardMatchResult {
   const scored: CardMatchCandidate[] = []
@@ -335,20 +359,24 @@ export function parseCardMatchRequest(body: unknown): {
     const raw = rawItems[i]
     if (!raw || typeof raw !== 'object') return { ok: false, error: `items[${i}] 必须是对象` }
     const record = raw as Record<string, unknown>
-    if (!isCardImageFingerprint(record.fingerprint)) {
-      return { ok: false, error: `items[${i}].fingerprint 格式无效` }
-    }
-    if (record.fingerprint.version !== CARD_FINGERPRINT_VERSION) {
-      return {
-        ok: false,
-        error: `items[${i}].fingerprint.version 不受支持：${record.fingerprint.version}`,
+    let fingerprint: CardImageFingerprint | null = null
+    if (record.fingerprint !== null && record.fingerprint !== undefined) {
+      if (!isCardImageFingerprint(record.fingerprint)) {
+        return { ok: false, error: `items[${i}].fingerprint 格式无效` }
       }
+      if (record.fingerprint.version !== CARD_FINGERPRINT_VERSION) {
+        return {
+          ok: false,
+          error: `items[${i}].fingerprint.version 不受支持：${record.fingerprint.version}`,
+        }
+      }
+      fingerprint = record.fingerprint
     }
     if (record.attributes == null || typeof record.attributes !== 'object' || Array.isArray(record.attributes)) {
       return { ok: false, error: `items[${i}].attributes 必须是对象` }
     }
     items.push({
-      fingerprint: record.fingerprint,
+      fingerprint,
       attributes: record.attributes as CardMatchAttributes,
     })
   }

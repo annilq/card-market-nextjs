@@ -1,6 +1,11 @@
 import { timingSafeEqual } from 'node:crypto'
 
-import { CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD, matchCardAgainstLibrary, parseCardMatchRequest } from '@/lib/card-match'
+import {
+  CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD,
+  matchCardAgainstLibrary,
+  matchCardAttributesAgainstLibrary,
+  parseCardMatchRequest,
+} from '@/lib/card-match'
 import { loadCardMatchLibrary } from '@/lib/card-match-library'
 import { CARD_FINGERPRINT_VERSION } from '@/lib/card-image-fingerprint'
 
@@ -52,7 +57,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 })
 
   const library = await loadCardMatchLibrary(request.url)
-  const results = parsed.items.map((item) => matchCardAgainstLibrary(item, library))
+  const results = parsed.items.map((item) =>
+    item.fingerprint === null
+      ? matchCardAttributesAgainstLibrary(item.attributes, library)
+      : matchCardAgainstLibrary({ fingerprint: item.fingerprint, attributes: item.attributes }, library),
+  )
   return Response.json({
     algorithmVersion: CARD_FINGERPRINT_VERSION,
     library: {
