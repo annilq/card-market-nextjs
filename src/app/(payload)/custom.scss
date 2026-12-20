@@ -1974,3 +1974,269 @@ html[data-theme='dark'] .admin-market__badge--needs_review {
   outline: var(--accessibility-outline);
   outline-offset: var(--accessibility-outline-offset);
 }
+
+/* ---------- 9c. 每日行情管理：已入库参考价审核 ---------- */
+.admin-market__table--matched {
+  min-width: 1120px;
+}
+
+.admin-market__current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.admin-market__current-price {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-market__quote {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.admin-market__quote span {
+  color: var(--theme-elevation-600);
+}
+
+.admin-market__quote strong {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-market__quote em {
+  color: var(--theme-elevation-500);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.admin-market__badge--high {
+  background-color: var(--primary-soft);
+  color: var(--primary-soft-fg);
+}
+
+.admin-market__badge--no-deduction {
+  background-color: rgb(37 99 235 / 0.13);
+  color: #1d4ed8;
+}
+
+html[data-theme='dark'] .admin-market__badge--no-deduction {
+  background-color: rgb(96 165 250 / 0.18);
+  color: #93c5fd;
+}
+
+.admin-market__badge--normal {
+  background-color: rgb(21 128 61 / 0.14);
+  color: #166534;
+}
+
+html[data-theme='dark'] .admin-market__badge--normal {
+  background-color: rgb(74 222 128 / 0.16);
+  color: #86efac;
+}
+
+.admin-market__badge--large {
+  background-color: rgb(180 35 24 / 0.15);
+  color: #b42318;
+}
+
+html[data-theme='dark'] .admin-market__badge--large {
+  background-color: rgb(248 113 113 / 0.2);
+  color: #fca5a5;
+}
+
+.admin-market__badge--status-pending {
+  background-color: rgb(202 138 4 / 0.16);
+  color: #854d0e;
+}
+
+html[data-theme='dark'] .admin-market__badge--status-pending {
+  background-color: rgb(250 204 21 / 0.16);
+  color: #fde047;
+}
+
+.admin-market__badge--status-approved {
+  background-color: rgb(21 128 61 / 0.14);
+  color: #166534;
+}
+
+html[data-theme='dark'] .admin-market__badge--status-approved {
+  background-color: rgb(74 222 128 / 0.16);
+  color: #86efac;
+}
+
+.admin-market__badge--status-ignored {
+  background-color: var(--theme-elevation-100);
+  color: var(--theme-elevation-650);
+}
+
+.admin-market__fluctuation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-market__fluctuation .admin-market__meta {
+  margin-top: 0;
+}
+
+.admin-market__details {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.admin-market__details summary {
+  color: var(--theme-elevation-800);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.admin-market__details summary:hover {
+  color: var(--theme-elevation-1000);
+}
+
+.admin-market__trend {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--theme-border-color);
+  border-radius: var(--style-radius-s);
+  background-color: var(--theme-elevation-50);
+  color: var(--theme-elevation-700);
+}
+
+.admin-market__trend svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.admin-market__trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--theme-elevation-650);
+  font-size: 11px;
+}
+
+.admin-market__trend-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.admin-market__trend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+}
+
+.admin-market__obs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-market__obs-list li {
+  padding: 6px 8px;
+  border: 1px solid var(--theme-border-color);
+  border-radius: var(--style-radius-s);
+  background-color: var(--theme-elevation-50);
+}
+
+.admin-market__obs-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.admin-market__obs-line strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-market__audit {
+  margin-top: 6px;
+}
+
+.admin-market__action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-market__apply-panel {
+  width: 100%;
+  max-width: 260px;
+  margin-top: 2px;
+  padding: 10px;
+  border: 1px solid var(--theme-border-color);
+  border-radius: var(--style-radius-m);
+  background-color: var(--theme-elevation-50);
+}
+
+.admin-market__field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+  color: var(--theme-elevation-650);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.admin-market__field input,
+.admin-market__field select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--theme-border-color);
+  border-radius: var(--style-radius-s);
+  background-color: var(--theme-input-bg);
+  color: var(--theme-text);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.admin-market__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--theme-elevation-800);
+  font-size: 11px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.admin-market__check input {
+  margin-top: 2px;
+}
+
+.admin-market__warning {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-radius: var(--style-radius-s);
+  background-color: rgb(180 35 24 / 0.1);
+  color: #b42318;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+html[data-theme='dark'] .admin-market__warning {
+  background-color: rgb(248 113 113 / 0.14);
+  color: #fca5a5;
+}
