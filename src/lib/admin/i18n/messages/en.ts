@@ -76,6 +76,7 @@ export const en: Record<AdminMessageKey, string> = {
   'entity.media': 'Image assets (cards, banners, shop photos)',
 'entity.marketSources': 'External market sources (X accounts / websites) and market / local type',
   'entity.marketObservations': 'Synced market observations: price, attributes, matching and card link',
+  'entity.priceReferences': 'Per-card daily reference prices and review records (never auto-applied)',
     'entity.messages': 'Visitor tickets: new / processed / archived / spam',
   'entity.noDeduction': 'No-deduction buyback cards. Drag to reorder the home display.',
   'entity.rarities': 'Rarities with display order',

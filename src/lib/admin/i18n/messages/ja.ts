@@ -80,6 +80,7 @@ export const ja = {
   'entity.media': '画像素材（カード・バナー・店舗写真）',
 'entity.marketSources': '外部相場ソース（X アカウント / サイト）と市場・地域種別',
   'entity.marketObservations': '同期された相場観測：価格・属性・照合・カード紐付け',
+  'entity.priceReferences': 'カード・日付ごとの参考価格と承認記録（自動反映なし）',
     'entity.messages': 'お問い合わせチケット: 新規 / 対応済み / アーカイブ / スパム',
   'entity.noDeduction': '減額なし買取カードの一覧。ドラッグでトップの表示順を変更',
   'entity.rarities': 'レアリティと表示順',

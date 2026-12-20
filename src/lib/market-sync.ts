@@ -8,6 +8,7 @@ import {
   type CardMatchResult,
 } from '@/lib/card-match'
 import { CARD_FINGERPRINT_VERSION, isCardImageFingerprint, type CardImageFingerprint } from '@/lib/card-image-fingerprint'
+import { computePriceReferencesForCards, type PriceReferenceComputeSummary } from '@/lib/market-pricing'
 
 export const MARKET_SYNC_SOURCE_TYPES = ['market', 'local'] as const
 export const MARKET_SYNC_PRICE_TYPES = ['buyback', 'sale', 'unknown'] as const
@@ -67,6 +68,7 @@ export interface MarketSyncResponse {
   ok: true
   source: { id: number; sourceKey: string; created: boolean }
   results: MarketSyncItemResult[]
+  priceReferences?: PriceReferenceComputeSummary | null
 }
 
 const MAX_SYNC_ITEMS = 200
@@ -361,9 +363,12 @@ export async function syncMarketObservations(
 
   const now = new Date().toISOString()
   const results: MarketSyncItemResult[] = []
+  const affectedCardIds = new Set<number>()
 
   for (const item of items) {
     const existingDoc = existingByKey.get(item.idempotencyKey)
+    const previousCardId = existingDoc ? relationId(existingDoc.card) : null
+    if (previousCardId !== null) affectedCardIds.add(previousCardId)
     const manualCardId =
       existingDoc && existingDoc.cardLinkSource === 'manual' ? relationId(existingDoc.card) : null
     const result = matchMarketObservation(item.fingerprint, item.attributes, library)
@@ -424,11 +429,27 @@ export async function syncMarketObservations(
       matchScore: result.top?.score ?? null,
       topCardName: result.top?.card.name ?? null,
     })
+    if (cardId !== null) affectedCardIds.add(cardId)
+  }
+
+  let priceReferences: PriceReferenceComputeSummary | null = null
+  if (affectedCardIds.size > 0) {
+    try {
+      priceReferences = await computePriceReferencesForCards(payload, {
+        cardIds: [...affectedCardIds],
+      })
+    } catch (error) {
+      // 参考价计算失败不应导致采集端同步失败；记录日志后由后续重算补齐。
+      payload.logger.error(
+        `[market-sync] 参考价重算失败: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
   }
 
   return {
     ok: true,
     source: { id: sourceId, sourceKey: source.sourceKey, created: sourceCreated },
     results,
+    priceReferences,
   }
 }

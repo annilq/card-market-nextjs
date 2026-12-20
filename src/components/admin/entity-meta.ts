@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Store,
   Tags,
+  TrendingUp,
   Upload,
   Users,
 } from 'lucide-react'
@@ -45,6 +46,7 @@ export const ENTITY_ICONS = {
   'market-admin': ClipboardCheck,
   'market-observations': Newspaper,
   'market-sources': Store,
+  'price-references': TrendingUp,
   'no-deduction-buyback': Tags,
   rarities: Gem,
   series: Layers,
@@ -67,6 +69,7 @@ export const ENTITY_DESCRIPTION_KEYS: Record<string, AdminMessageKey> = {
   messages: 'entity.messages',
   'market-observations': 'entity.marketObservations',
   'market-sources': 'entity.marketSources',
+  'price-references': 'entity.priceReferences',
   'no-deduction-buyback': 'entity.noDeduction',
   rarities: 'entity.rarities',
   roles: 'entity.roles',

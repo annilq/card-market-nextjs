@@ -75,6 +75,7 @@ export const zh: Record<AdminMessageKey, string> = {
   'entity.media': '图片素材（卡牌图、banner、门店照片）',
 'entity.marketSources': '外部行情源（X 账号 / 网站）及其市场 / 当地类型',
   'entity.marketObservations': '采集项目同步的行情观测：价格、属性、匹配与归属',
+  'entity.priceReferences': '按卡牌与日期生成的参考价及审核记录（永不自动写回）',
     'entity.messages': '访客留言工单：新 / 已处理 / 已归档 / 垃圾',
   'entity.noDeduction': '不减额买取卡牌列表，拖动可调整首页展示顺序',
   'entity.rarities': '稀有度及其展示顺序',

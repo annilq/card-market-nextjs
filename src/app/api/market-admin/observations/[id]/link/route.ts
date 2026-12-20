@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import { parsePositiveInteger, requireAdminModule } from '@/lib/admin-api-auth'
+import { computePriceReferencesForCards } from '@/lib/market-pricing'
 import { getPayloadClient } from '@/lib/payload'
 
 export const runtime = 'nodejs'
@@ -8,6 +9,14 @@ export const dynamic = 'force-dynamic'
 
 interface LinkRequestBody {
   cardId?: unknown
+}
+
+function relationId(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isInteger(value)) return value
+  if (value && typeof value === 'object' && typeof (value as { id?: unknown }).id === 'number') {
+    return (value as { id: number }).id
+  }
+  return null
 }
 
 export async function POST(
@@ -43,13 +52,15 @@ export async function POST(
     }
   }
 
+  let previousCardId: number | null = null
   try {
-    await payload.findByID({
+    const observation = await payload.findByID({
       collection: 'market-observations',
       id: observationId,
       depth: 0,
       overrideAccess: true,
     })
+    previousCardId = relationId((observation as unknown as { card?: unknown }).card)
   } catch {
     return NextResponse.json({ error: '观测不存在' }, { status: 404 })
   }
@@ -74,6 +85,19 @@ export async function POST(
     depth: 0,
     overrideAccess: true,
   })
+
+  const affected = new Set<number>()
+  if (previousCardId !== null) affected.add(previousCardId)
+  if (cardId !== null) affected.add(cardId)
+  if (affected.size > 0) {
+    try {
+      await computePriceReferencesForCards(payload, { cardIds: [...affected] })
+    } catch (error) {
+      payload.logger.error(
+        `[market-link] 参考价重算失败: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  }
 
   return NextResponse.json({
     ok: true,

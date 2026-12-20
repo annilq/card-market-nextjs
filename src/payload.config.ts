@@ -26,6 +26,7 @@ import { Ips } from '@/collections/Ips'
 import { Media } from '@/collections/Media'
 import { MarketObservations } from '@/collections/MarketObservations'
 import { MarketSources } from '@/collections/MarketSources'
+import { PriceReferences } from '@/collections/PriceReferences'
 import { Messages } from '@/collections/Messages'
 import { Rarities } from '@/collections/Rarities'
 import { Roles } from '@/collections/Roles'
@@ -160,6 +161,7 @@ export default buildConfig({
     Messages,
     MarketSources,
     MarketObservations,
+    PriceReferences,
   ],
   globals: [SiteSettings],
   /**
