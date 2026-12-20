@@ -6,7 +6,6 @@ node_modules
 .next
 media
 docs
-scripts
 *.tsbuildinfo
 .DS_Store
 .archify

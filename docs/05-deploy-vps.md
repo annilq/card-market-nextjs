@@ -85,6 +85,24 @@ docker compose up -d
 
 `/api/health` 会真的查一次 `cards` 表。它返回 200，就说明 Next、Payload 和数据库整条链路通。
 
+### 5.1 在 VPS 上运行指纹同步脚本
+
+指纹脚本需要生产库和 B2 凭据，只能在这台能连内网的机器上跑。`fingerprints` 服务是 compose 的 `tools` profile，不会随 `deploy.sh` 构建或启动；它的镜像里有完整 devDependencies（tsx）和 `djxl`（`libjxl-tools`），`env_file` 读取 `/srv/card-market/.env`，并走 host 网络访问内网库与 B2。
+
+```bash
+cd /srv/card-market
+git pull --ff-only
+docker compose --profile tools build fingerprints   # 首次或代码变更后构建
+docker compose --profile tools run --rm fingerprints
+```
+
+- 失败明细会实时打印（`! media #…`），末尾有失败原因汇总；成功的指纹下次自动复用。
+- 可选环境变量通过 `-e` 传入，例如强制全量重算：
+  ```bash
+  docker compose --profile tools run --rm -e FINGERPRINT_FORCE=1 fingerprints
+  ```
+- 脚本不会改动 S3 原文件；JXL 图片只在容器临时目录里用 `djxl` 解码后计算指纹。
+
 ## 6. 数据库
 
 - Xserver PostgreSQL 16.14，地址 `172.16.3.42:5432`，与 VPS 同内网。

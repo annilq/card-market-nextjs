@@ -68,6 +68,30 @@ services:
         max-size: '20m'
         max-file: '5'
 
+  # 一次性脚本容器（指纹同步等），不随部署启动，也不进入默认的 build/up：
+  #   docker compose --profile tools build fingerprints
+  #   docker compose --profile tools run --rm fingerprints
+  # 镜像里带 tsx 与 djxl（libjxl-tools），直接使用环境文件里的生产库 / B2 凭据。
+  fingerprints:
+    profiles:
+      - tools
+    build:
+      context: .
+      target: fingerprint-runner
+      # VPS 上 Docker bridge 的 MTU 与出口不一致，构建期 apt / npm 走 host 网络。
+      network: host
+    # 运行期同样走 host 网络：下载 B2 原图、连接内网数据库都依赖正常 MTU。
+    network_mode: host
+    env_file:
+      - .env
+    volumes:
+      - media:/app/media
+    command:
+      - node
+      - --import
+      - tsx
+      - scripts/fingerprint-cards.ts
+
   # 实时查看容器日志（只读 docker.sock，零代码改动）
   logs:
     image: amir20/dozzle:latest

@@ -39,3 +39,25 @@ EXPOSE 3100
 # 431 Request Header Fields Too Large 拒绝，中间件与页面代码都看不到这次请求。
 # 放到 Node 启动参数而不是应用代码里：这是传输层限制，没有应用层的位置能兜住。
 CMD ["node", "--max-http-header-size=65536", "server.js"]
+
+# ---- 一次性脚本（指纹同步等）----
+# 独立镜像，不随 app 启动；在 VPS 上通过 compose 的 tools profile 按需运行：
+#   docker compose --profile tools build fingerprints
+#   docker compose --profile tools run --rm fingerprints
+# 需要完整 devDependencies（tsx）与源码，并安装 libjxl-tools 提供 djxl 解码 JXL 图片。
+FROM node:24-slim AS tool-deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+FROM node:24-slim AS fingerprint-runner
+WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libjxl-tools \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=tool-deps /app/node_modules ./node_modules
+COPY package.json package-lock.json tsconfig.json ./
+COPY src ./src
+COPY scripts ./scripts
+RUN mkdir -p media
+CMD ["node", "--import", "tsx", "scripts/fingerprint-cards.ts"]
