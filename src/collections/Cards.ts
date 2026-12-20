@@ -4,6 +4,7 @@ import { publishedOnly } from '@/access'
 import { moduleRead, roleAction } from '@/access/roles'
 import { linkField, sortField, statusField } from '@/fields/shared'
 import { createAdminT } from '@/lib/admin/i18n'
+import { refreshCardFingerprints } from '@/lib/card-fingerprint-hook'
 import { revalidateHook } from '@/lib/revalidate'
 
 const relId = (value: unknown): string | number | null => {
@@ -41,7 +42,7 @@ export const Cards: CollectionConfig = {
   },
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'code', 'ip', 'price', 'isHighValue', 'isNoDeduction', 'status', 'publicLink'],
+    defaultColumns: ['name', 'code', 'ip', 'price', 'fingerprintStatus', 'isHighValue', 'isNoDeduction', 'status', 'publicLink'],
     group: { zh: '商品', en: 'Catalog', ja: '商品' },
     // 后台列表搜索覆盖卡名 / 编号 / 稀有度名称。
     // 稀有度是关系字段，直接写 'rarity' 会被 Payload 的 like 降级成 equals（按 ID 比），
@@ -78,6 +79,8 @@ export const Cards: CollectionConfig = {
         return data
       },
     ],
+    // 保存前补算卡牌图片视觉指纹（只算缺失项），写入本次保存，不额外发第二次更新。
+    beforeChange: [refreshCardFingerprints],
     // 卡牌变动 → 列表/详情缓存 + 筛选维度缓存立即失效（改完秒级生效）。
     afterChange: [revalidateHook('cards', 'facets')],
     afterDelete: [revalidateHook('cards', 'facets')],
@@ -221,6 +224,36 @@ export const Cards: CollectionConfig = {
       name: 'description',
       label: { zh: '描述', en: 'Description', ja: '説明' },
       type: 'richText',
+    },
+    {
+      name: 'imageFingerprints',
+      label: { zh: '卡面视觉指纹', en: 'Card image fingerprints', ja: 'カード画像フィンガープリント' },
+      type: 'json',
+      admin: {
+        hidden: true,
+        readOnly: true,
+        description: {
+          zh: '由脚本或保存时的自动刷新从卡牌图片生成的视觉指纹，用于采集项目匹配候选卡牌；不参与前台展示。',
+          en: 'Perceptual fingerprints generated from card images for matching collected observations; not shown on the storefront.',
+          ja: '収集した観測を照合するためのカード画像フィンガープリント。フロントには表示されません。',
+        },
+      },
+      access: {
+        // 未登录的公开接口不返回指纹；后台列表的自定义单元格需要读取该字段。
+        read: ({ req }) => Boolean(req.user),
+        create: () => false,
+        update: () => false,
+      },
+    },
+    {
+      name: 'fingerprintStatus',
+      type: 'ui',
+      label: { zh: '已录指纹', en: 'Fingerprinted', ja: '指紋登録済み' },
+      admin: {
+        components: {
+          Cell: '@/components/admin/FingerprintCell#FingerprintCell',
+        },
+      },
     },
     {
       type: 'row',

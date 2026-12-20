@@ -223,6 +223,9 @@ export const zh: Record<AdminMessageKey, string> = {
   'price.updateFailed': '价格更新失败，请重试',
   'price.notSet': '未设置',
 
+  'fingerprint.has': '已录指纹',
+  'fingerprint.missing': '未录指纹',
+
   'taxonomy.filteredHint': '仅显示所选「{parent}」下的{field}',
   'taxonomy.clearHint': '切换「{field}」会自动清空已选的下级分类',
   'taxonomy.chooseFirst': '请先选择「{missing}」，再选择「{field}」',

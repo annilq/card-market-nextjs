@@ -1443,6 +1443,25 @@ html[data-theme='dark'] .template-minimal {
   outline-offset: var(--accessibility-outline-offset);
 }
 
+/* ---------- 卡牌列表：视觉指纹登记状态 ---------- */
+.admin-fingerprintcell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+}
+.admin-fingerprintcell__icon {
+  width: 18px;
+  height: 18px;
+}
+.admin-fingerprintcell--yes {
+  color: var(--theme-success-500);
+}
+.admin-fingerprintcell--no {
+  color: var(--theme-error-500);
+}
+
 /* ---------- 10. 无障碍：尊重「减少动态效果」 ---------- */
 @media (prefers-reduced-motion: reduce) {
   .btn,

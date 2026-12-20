@@ -228,6 +228,9 @@ export const en: Record<AdminMessageKey, string> = {
   'price.updateFailed': 'Failed to update price. Try again.',
   'price.notSet': 'Not set',
 
+  'fingerprint.has': 'Fingerprint ready',
+  'fingerprint.missing': 'Fingerprint missing',
+
   'taxonomy.filteredHint': 'Showing only {field} under the selected "{parent}"',
   'taxonomy.clearHint': 'Changing "{field}" clears the selected child categories',
   'taxonomy.chooseFirst': 'Select "{missing}" before "{field}"',
