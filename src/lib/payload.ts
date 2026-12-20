@@ -15,7 +15,15 @@ const globalForPayload = globalThis as unknown as {
 
 export function getPayloadClient(): Promise<Payload> {
   if (!globalForPayload.__payloadClientPromise) {
-    globalForPayload.__payloadClientPromise = getPayload({ config: configPromise })
+    const promise = getPayload({ config: configPromise })
+    globalForPayload.__payloadClientPromise = promise
+    // 初始化失败（例如数据库瞬时超时）时清掉缓存的 rejected Promise，让后续请求可以重试；
+    // 否则这一个进程里的所有服务端渲染和路由都会永久拿到同一个失败结果。
+    promise.catch(() => {
+      if (globalForPayload.__payloadClientPromise === promise) {
+        globalForPayload.__payloadClientPromise = undefined
+      }
+    })
   }
   return globalForPayload.__payloadClientPromise
 }
