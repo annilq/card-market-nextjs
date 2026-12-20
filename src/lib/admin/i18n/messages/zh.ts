@@ -226,6 +226,8 @@ export const zh: Record<AdminMessageKey, string> = {
   'fingerprint.has': '已录指纹',
   'fingerprint.missing': '未录指纹',
 
+  'media.jxlRejected': '不支持 JXL 图片，请先转换为 WebP / PNG / JPG 后再上传',
+
   'cardImage.none': '无图片',
   'cardImage.loading': '图片加载中',
   'cardImage.open': '查看原图',

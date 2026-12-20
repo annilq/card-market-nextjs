@@ -274,8 +274,17 @@ async function createMedia(
   return parseMediaRef(doc, alt, file.name, t)
 }
 
+function isJxlFile(file: File): boolean {
+  return /\.jxl$/i.test(file.name) || file.type.trim().toLowerCase() === 'image/jxl'
+}
+
 export async function uploadMedia(file: File, options: MediaUploadOptions): Promise<MediaRef> {
   const { alt, apiRoute, signal, t, onPhase, onProgress } = options
+
+  // 直传 S3 前先拦截：服务端 Media create 也会拦，但那时对象已经传上去了。
+  if (isJxlFile(file)) {
+    throw new MediaUploadError('request', t('media.jxlRejected'))
+  }
 
   onPhase?.('requesting')
   const signed = await requestSignedUpload(file, apiRoute, signal, t)

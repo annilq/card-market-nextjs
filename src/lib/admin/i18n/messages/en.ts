@@ -231,6 +231,8 @@ export const en: Record<AdminMessageKey, string> = {
   'fingerprint.has': 'Fingerprint ready',
   'fingerprint.missing': 'Fingerprint missing',
 
+  'media.jxlRejected': 'JXL images are not supported. Convert to WebP / PNG / JPG before uploading.',
+
   'cardImage.none': 'No image',
   'cardImage.loading': 'Loading image',
   'cardImage.open': 'Open original image',

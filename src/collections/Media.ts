@@ -1,6 +1,11 @@
-import type { Access, CollectionConfig } from 'payload'
+import { APIError, type Access, type CollectionConfig } from 'payload'
 
 import { moduleRead, roleAction } from '@/access/roles'
+import { createAdminT } from '@/lib/admin/i18n'
+
+const isJxlUpload = (filename: unknown, mimeType: unknown): boolean =>
+  (typeof filename === 'string' && /\.jxl$/i.test(filename)) ||
+  (typeof mimeType === 'string' && mimeType.trim().toLowerCase() === 'image/jxl')
 
 export const Media: CollectionConfig = {
   slug: 'media',
@@ -21,6 +26,25 @@ export const Media: CollectionConfig = {
     create: roleAction('media', 'create'),
     update: roleAction('media', 'update'),
     delete: roleAction('media', 'delete'),
+  },
+  hooks: {
+    // 拦截 JXL 增量上传：sharp 无法解码，且 Payload 不会为它生成 webp / 尺寸。
+    beforeOperation: [
+      ({ args, operation, req }) => {
+        if (operation !== 'create' && operation !== 'update') return args
+        const file = req.file
+        const data = args.data as { filename?: unknown; mimeType?: unknown } | undefined
+        if (
+          isJxlUpload(
+            file?.name ?? data?.filename,
+            file?.mimetype ?? data?.mimeType,
+          )
+        ) {
+          throw new APIError(createAdminT(req.i18n?.language)('media.jxlRejected'), 400)
+        }
+        return args
+      },
+    ],
   },
   upload: {
     mimeTypes: ['image/*'],

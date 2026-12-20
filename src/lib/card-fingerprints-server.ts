@@ -1,6 +1,9 @@
+import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { promisify } from 'node:util'
 
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3'
 
@@ -110,6 +113,70 @@ export function createMediaBytesReader(): MediaBytesReader {
   }
 }
 
+const JXL_DECODER = process.env.JXL_DECODER_PATH?.trim() || 'djxl'
+const JXL_DECODE_TIMEOUT_MS = 60_000
+const execFileAsync = promisify(execFile)
+
+/** JPEG XL：裸码流以 ff 0a 开头；容器以 12 字节的 `JXL ` box 开头。 */
+export function isJxlBuffer(bytes: Buffer): boolean {
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0x0a) return true
+  return (
+    bytes.length >= 12 &&
+    bytes[0] === 0x00 &&
+    bytes[1] === 0x00 &&
+    bytes[2] === 0x00 &&
+    bytes[3] === 0x0c &&
+    bytes[4] === 0x4a &&
+    bytes[5] === 0x58 &&
+    bytes[6] === 0x4c &&
+    bytes[7] === 0x20 &&
+    bytes[8] === 0x0d &&
+    bytes[9] === 0x0a &&
+    bytes[10] === 0x87 &&
+    bytes[11] === 0x0a
+  )
+}
+
+function bufferContext(bytes: Buffer): string {
+  const head = bytes.subarray(0, 12).toString('hex') || '空'
+  return `${bytes.length} 字节，文件头 ${head}`
+}
+
+/**
+ * sharp 的预编译 libvips 不带 libjxl，JXL 只能借助外部 djxl 临时解码为 PNG 再交给 sharp。
+ * 不修改 S3 中的原文件，仅在临时目录中转换后删除。
+ */
+async function decodeJxlToPng(bytes: Buffer): Promise<Buffer> {
+  const dir = await mkdtemp(path.join(tmpdir(), 'card-fp-jxl-'))
+  const inputPath = path.join(dir, 'input.jxl')
+  const outputPath = path.join(dir, 'output.png')
+  try {
+    await writeFile(inputPath, bytes)
+    await execFileAsync(JXL_DECODER, ['--quiet', inputPath, outputPath], {
+      maxBuffer: 4 * 1024 * 1024,
+      timeout: JXL_DECODE_TIMEOUT_MS,
+    })
+    return await readFile(outputPath)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ENOENT') {
+      throw new Error(
+        `找不到 JXL 解码器 ${JXL_DECODER}（macOS: brew install jpeg-xl；Debian/Ubuntu: apt install libjxl-tools；或用 JXL_DECODER_PATH 指定）`,
+      )
+    }
+    const stderr = (error as { stderr?: unknown }).stderr
+    const detail =
+      typeof stderr === 'string' && stderr.trim()
+        ? stderr.trim().split('\n').slice(-3).join(' ')
+        : error instanceof Error
+          ? error.message
+          : String(error)
+    throw new Error(`JXL 解码失败：${detail}`)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
 export async function computeFingerprintForMedia(
   media: FingerprintMediaLike,
   reader: MediaBytesReader,
@@ -119,10 +186,27 @@ export async function computeFingerprintForMedia(
     const fingerprint = await createCardImageFingerprint(bytes)
     return { ...fingerprint, mediaId: media.id, filename: media.filename ?? null }
   } catch (error) {
-    // 附带字节数与文件头魔数，方便区分「对象不是图片」「被截断」「格式不受支持」。
-    const message = error instanceof Error ? error.message : String(error)
-    const head = bytes.subarray(0, 12).toString('hex') || '空'
-    throw new Error(`${message}（${bytes.length} 字节，文件头 ${head}）`)
+    if (!isJxlBuffer(bytes)) {
+      // 附带字节数与文件头魔数，方便区分「对象不是图片」「被截断」「格式不受支持」。
+      const message = error instanceof Error ? error.message : String(error)
+      throw new Error(`${message}（${bufferContext(bytes)}）`)
+    }
+    let png: Buffer
+    try {
+      png = await decodeJxlToPng(bytes)
+    } catch (decodeError) {
+      const sharpMessage = error instanceof Error ? error.message : String(error)
+      const decodeMessage =
+        decodeError instanceof Error ? decodeError.message : String(decodeError)
+      throw new Error(`${sharpMessage}；${decodeMessage}（${bufferContext(bytes)}）`)
+    }
+    try {
+      const fingerprint = await createCardImageFingerprint(png)
+      return { ...fingerprint, mediaId: media.id, filename: media.filename ?? null }
+    } catch (decodedError) {
+      const message = decodedError instanceof Error ? decodedError.message : String(decodedError)
+      throw new Error(`${message}（JXL 解码后 PNG：${bufferContext(png)}）`)
+    }
   }
 }
 

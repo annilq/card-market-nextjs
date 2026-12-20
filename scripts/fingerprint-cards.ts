@@ -149,6 +149,22 @@ async function main() {
   let nextIndex = 0
   let computed = 0
 
+  // 提前建立 media → 卡牌 的引用关系，失败时立刻打印原因，不必等整批跑完。
+  const cardRefs = new Map<number, string[]>()
+  for (const { card, mediaIds } of cardMediaIds) {
+    for (const mediaId of mediaIds) {
+      const refs = cardRefs.get(mediaId) ?? []
+      if (refs.length < 5) refs.push(`#${card.id}${card.name ? ` (${card.name})` : ''}`)
+      cardRefs.set(mediaId, refs)
+    }
+  }
+  const recordFailure = (mediaId: number, message: string) => {
+    failures.set(mediaId, message)
+    const refs = cardRefs.get(mediaId)
+    const suffix = refs && refs.length > 0 ? `，影响卡牌 ${refs.join('、')}` : ''
+    console.warn(`! media #${mediaId}: ${message}${suffix}`)
+  }
+
   if (toCompute.length > 0) {
     console.log(
       `[fingerprints] 复用已有指纹 ${reusedCount} 张，待计算 ${toCompute.length} 张（并发 ${concurrency}）`,
@@ -165,13 +181,13 @@ async function main() {
             const mediaId = toCompute[index]!
             const media = mediaById.get(mediaId)
             if (!media) {
-              failures.set(mediaId, `media #${mediaId} 不存在`)
+              recordFailure(mediaId, `media #${mediaId} 不存在`)
             } else {
               try {
                 cache.set(mediaId, await computeFingerprintForMedia(media, reader))
                 computed += 1
               } catch (error) {
-                failures.set(mediaId, errorMessage(error))
+                recordFailure(mediaId, errorMessage(error))
               }
             }
             const done = computed + failures.size
@@ -225,19 +241,15 @@ async function main() {
   )
 
   if (failures.size > 0) {
-    const cardRefs = new Map<number, string[]>()
-    for (const { card, mediaIds } of cardMediaIds) {
-      for (const mediaId of mediaIds) {
-        if (!failures.has(mediaId)) continue
-        const refs = cardRefs.get(mediaId) ?? []
-        if (refs.length < 5) refs.push(`#${card.id}${card.name ? ` (${card.name})` : ''}`)
-        cardRefs.set(mediaId, refs)
-      }
+    // 原因汇总：按去掉括号补充信息后的错误文本归类，一眼看出是否同一种问题。
+    const reasonCounts = new Map<string, number>()
+    for (const message of failures.values()) {
+      const reason = message.split('（')[0] ?? message
+      reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1)
     }
-    for (const [mediaId, message] of failures) {
-      const refs = cardRefs.get(mediaId)
-      const suffix = refs && refs.length > 0 ? `，影响卡牌 ${refs.join('、')}` : ''
-      console.warn(`! media #${mediaId}: ${message}${suffix}`)
+    console.warn('[fingerprints] 失败原因汇总：')
+    for (const [reason, count] of [...reasonCounts].sort((a, b) => b[1] - a[1]).slice(0, 10)) {
+      console.warn(`  ${count} × ${reason}`)
     }
   }
 

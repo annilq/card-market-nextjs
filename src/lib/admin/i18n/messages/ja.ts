@@ -235,6 +235,8 @@ export const ja = {
   'fingerprint.has': '指紋登録済み',
   'fingerprint.missing': '指紋未登録',
 
+  'media.jxlRejected': 'JXL 画像は未対応です。WebP / PNG / JPG に変換してからアップロードしてください',
+
   'cardImage.none': '画像なし',
   'cardImage.loading': '画像を読み込み中',
   'cardImage.open': '元画像を開く',
