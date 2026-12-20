@@ -27,6 +27,7 @@ import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997e
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { FingerprintCell as FingerprintCell_93f448137f476912e24bd42cfdd57845 } from '@/components/admin/FingerprintCell'
+import { CardMarketCell as CardMarketCell_901efb21636e779ac4e04c636253e31d } from '@/components/admin/CardMarketCell'
 import { ExclusiveBuybackField as ExclusiveBuybackField_d7e48e3007ad67af7b5147955b29eb05 } from '@/components/admin/ExclusiveBuybackField'
 import { StatusCell as StatusCell_ff32efc137541c6552ed42594a323755 } from '@/components/admin/StatusCell'
 import { LinkCell as LinkCell_1421bd8e7e18ea3b1ddeddbf89a7fa1b } from '@/components/admin/LinkCell'
@@ -47,6 +48,7 @@ import { HelpView as HelpView_b49611ccd828469519fd79e264a9eb51 } from '@/compone
 import { BulkCardsView as BulkCardsView_5cf67a04b30fda7277328471b9a4595b } from '@/components/admin/bulk-cards/BulkCardsView'
 import { NoDeductionView as NoDeductionView_c3ab5c9f6e34708506d407a61c7b25e5 } from '@/components/admin/no-deduction/NoDeductionView'
 import { MarketView as MarketView_e7930ccf5270b3d76022539b52917cc4 } from '@/components/admin/market/MarketView'
+import { CardMarketView as CardMarketView_99ee14a821325bdc3836598a794a61e0 } from '@/components/admin/market/CardMarketView'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -80,6 +82,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@/components/admin/FingerprintCell#FingerprintCell": FingerprintCell_93f448137f476912e24bd42cfdd57845,
+  "@/components/admin/CardMarketCell#CardMarketCell": CardMarketCell_901efb21636e779ac4e04c636253e31d,
   "@/components/admin/ExclusiveBuybackField#ExclusiveBuybackField": ExclusiveBuybackField_d7e48e3007ad67af7b5147955b29eb05,
   "@/components/admin/StatusCell#StatusCell": StatusCell_ff32efc137541c6552ed42594a323755,
   "@/components/admin/LinkCell#LinkCell": LinkCell_1421bd8e7e18ea3b1ddeddbf89a7fa1b,
@@ -100,5 +103,6 @@ export const importMap = {
   "@/components/admin/bulk-cards/BulkCardsView#BulkCardsView": BulkCardsView_5cf67a04b30fda7277328471b9a4595b,
   "@/components/admin/no-deduction/NoDeductionView#NoDeductionView": NoDeductionView_c3ab5c9f6e34708506d407a61c7b25e5,
   "@/components/admin/market/MarketView#MarketView": MarketView_e7930ccf5270b3d76022539b52917cc4,
+  "@/components/admin/market/CardMarketView#CardMarketView": CardMarketView_99ee14a821325bdc3836598a794a61e0,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

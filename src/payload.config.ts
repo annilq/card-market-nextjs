@@ -141,6 +141,12 @@ export default buildConfig({
           exact: true,
           meta: { title: '每日行情管理' },
         },
+        cardMarket: {
+          Component: '@/components/admin/market/CardMarketView#CardMarketView',
+          path: '/card-market',
+          exact: true,
+          meta: { title: '卡牌行情' },
+        },
       },
     },
   },

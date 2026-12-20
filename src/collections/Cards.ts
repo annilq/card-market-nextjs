@@ -43,7 +43,7 @@ export const Cards: CollectionConfig = {
   },
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'images', 'code', 'ip', 'price', 'fingerprintStatus', 'isHighValue', 'isNoDeduction', 'status', 'publicLink'],
+    defaultColumns: ['name', 'images', 'code', 'ip', 'price', 'marketSummary', 'fingerprintStatus', 'isHighValue', 'isNoDeduction', 'status', 'publicLink'],
     group: { zh: '商品', en: 'Catalog', ja: '商品' },
     // 后台列表搜索覆盖卡名 / 编号 / 稀有度名称。
     // 稀有度是关系字段，直接写 'rarity' 会被 Payload 的 like 降级成 equals（按 ID 比），
@@ -262,6 +262,17 @@ export const Cards: CollectionConfig = {
         components: {
           Cell: '@/components/admin/FingerprintCell#FingerprintCell',
         },
+      },
+    },
+    {
+      name: 'marketSummary',
+      type: 'ui',
+      label: { zh: '行情', en: 'Market', ja: '相場' },
+      admin: {
+        components: {
+          Cell: '@/components/admin/CardMarketCell#CardMarketCell',
+        },
+        width: '220px',
       },
     },
     {

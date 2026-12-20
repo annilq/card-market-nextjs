@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import { parsePositiveInteger, requireAdminModule } from '@/lib/admin-api-auth'
+import { invalidateCardMarketSummaryCache } from '@/lib/card-market-summary'
 import { getPayloadClient } from '@/lib/payload'
 
 export const runtime = 'nodejs'
@@ -36,6 +37,11 @@ function relationId(value: unknown): number | null {
     return (value as { id: number }).id
   }
   return null
+}
+
+function referenceCardId(reference: PriceReferenceLike): number[] {
+  const id = relationId(reference.card)
+  return id === null ? [] : [id]
 }
 
 function toPrice(value: unknown): number | null {
@@ -106,6 +112,7 @@ export async function POST(
       depth: 0,
       overrideAccess: true,
     })
+    invalidateCardMarketSummaryCache(referenceCardId(reference))
     return NextResponse.json({
       ok: true,
       reference: { id: updated.id, status: 'ignored' },
@@ -194,6 +201,7 @@ export async function POST(
     depth: 0,
     overrideAccess: true,
   })
+  invalidateCardMarketSummaryCache([cardId])
 
   return NextResponse.json({
     ok: true,

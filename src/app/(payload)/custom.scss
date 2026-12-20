@@ -2240,3 +2240,222 @@ html[data-theme='dark'] .admin-market__warning {
   background-color: rgb(248 113 113 / 0.14);
   color: #fca5a5;
 }
+
+/* ---------- 9d. 卡牌列表「行情」列 ---------- */
+.admin-cardmarketcell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 190px;
+  color: var(--theme-text);
+  font-size: 12px;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.admin-cardmarketcell:hover .admin-cardmarketcell__price strong {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.admin-cardmarketcell__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.admin-cardmarketcell__type {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: var(--theme-elevation-100);
+  color: var(--theme-elevation-700);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.admin-cardmarketcell__price {
+  color: var(--theme-elevation-650);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-cardmarketcell__price strong {
+  color: var(--theme-elevation-1000);
+  font-weight: 600;
+}
+
+.admin-cardmarketcell__price em {
+  margin-left: 2px;
+  color: var(--theme-elevation-500);
+  font-size: 10px;
+  font-style: normal;
+}
+
+.admin-cardmarketcell__time {
+  color: var(--theme-elevation-500);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 9e. 卡牌行情详情页 ---------- */
+.admin-cardmarket {
+  max-width: 1280px;
+  margin: 16px 24px 24px;
+  padding: 20px;
+  border: 1px solid var(--theme-border-color);
+  border-radius: var(--style-radius-l);
+  background-color: var(--panel-bg);
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--theme-text);
+}
+
+.admin-cardmarket__topbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.admin-cardmarket__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--theme-border-color);
+}
+
+.admin-cardmarket__current {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: none;
+}
+
+.admin-cardmarket__current strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-cardmarket__section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--theme-border-color);
+}
+
+.admin-cardmarket__section:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.admin-cardmarket__section-title {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.admin-cardmarket__subheading {
+  margin: 18px 0 8px;
+  color: var(--theme-elevation-700);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-cardmarket__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.admin-cardmarket__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--theme-border-color);
+  border-radius: var(--style-radius-m);
+  background-color: var(--theme-elevation-50);
+}
+
+.admin-cardmarket__stat span {
+  color: var(--theme-elevation-600);
+  font-size: 11px;
+}
+
+.admin-cardmarket__stat strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-cardmarket__stat em {
+  color: var(--theme-elevation-600);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.admin-cardmarket__trend-block {
+  max-width: 420px;
+  margin-bottom: 8px;
+}
+
+.admin-cardmarket__trend-block .admin-market__trend {
+  padding: 12px;
+}
+
+.admin-cardmarket__table-wrap {
+  overflow-x: auto;
+}
+
+.admin-cardmarket__table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.admin-cardmarket__table th {
+  height: 30px;
+  padding: 0 10px;
+  background-color: var(--theme-elevation-100);
+  border-bottom: 1px solid var(--theme-border-color);
+  color: var(--theme-elevation-650);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.admin-cardmarket__table td {
+  padding: 8px 10px;
+  border-top: 1px solid var(--theme-border-color);
+  vertical-align: top;
+}
+
+.admin-cardmarket__table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.admin-cardmarket__table em {
+  color: var(--theme-elevation-500);
+  font-style: normal;
+}
+
+.admin-cardmarket__obs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.admin-cardmarket__obs-group {
+  min-width: 0;
+}
+
+.admin-cardmarket__obs-group .admin-market__obs-list {
+  max-height: 360px;
+  overflow-y: auto;
+}

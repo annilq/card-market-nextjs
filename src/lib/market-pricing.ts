@@ -1,5 +1,6 @@
 import type { Payload, Where } from 'payload'
 
+import { invalidateCardMarketSummaryCache } from '@/lib/card-market-summary'
 import {
   evaluateFluctuation,
   computePriceRule,
@@ -288,6 +289,10 @@ export async function computePriceReferencesForCards(
       overrideAccess: true,
     })
     summary.deleted += 1
+  }
+
+  if (summary.created > 0 || summary.updated > 0 || summary.deleted > 0) {
+    invalidateCardMarketSummaryCache(cardIds)
   }
 
   return summary
