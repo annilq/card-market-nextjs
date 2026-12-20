@@ -7,6 +7,7 @@
  */
 export const ja = {
   'nav.dashboard': 'ダッシュボード',
+  'nav.dailyMarket': '毎日の相場管理',
   'nav.noDeduction': '減額なし買取',
   'nav.bulkCards': '一括出品',
   'nav.help': 'ヘルプ',

@@ -2,6 +2,7 @@ import type { AdminMessageKey } from './ja'
 
 export const en: Record<AdminMessageKey, string> = {
   'nav.dashboard': 'Dashboard',
+  'nav.dailyMarket': 'Daily market',
   'nav.noDeduction': 'No-deduction buyback',
   'nav.bulkCards': 'Bulk listing',
   'nav.help': 'Help',

@@ -79,6 +79,16 @@ export function AdminNav({ i18n, payload, permissions, visibleEntities }: Props)
       slug,
     })
 
+    if (slug === 'market-observations' && permissions?.collections?.['market-observations']?.read) {
+      items.push({
+        href: `${adminRoute}/market`,
+        icon: 'market-admin',
+        label: t('nav.dailyMarket'),
+        slug: 'market-admin',
+        exact: true,
+      })
+    }
+
     if (slug === 'cards') {
       if (permissions?.collections?.cards?.read) {
         items.push({

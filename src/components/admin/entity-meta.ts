@@ -1,4 +1,5 @@
 import {
+  ClipboardCheck,
   FileText,
   Gem,
   HelpCircle,
@@ -41,6 +42,7 @@ export const ENTITY_ICONS = {
   ips: Tags,
   media: ImageIcon,
   messages: Inbox,
+  'market-admin': ClipboardCheck,
   'market-observations': Newspaper,
   'market-sources': Store,
   'no-deduction-buyback': Tags,

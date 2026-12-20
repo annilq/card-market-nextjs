@@ -134,6 +134,12 @@ export default buildConfig({
           exact: true,
           meta: { title: '減額なし買取' },
         },
+        dailyMarket: {
+          Component: '@/components/admin/market/MarketView#MarketView',
+          path: '/market',
+          exact: true,
+          meta: { title: '每日行情管理' },
+        },
       },
     },
   },

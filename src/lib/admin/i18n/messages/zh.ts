@@ -2,6 +2,7 @@ import type { AdminMessageKey } from './ja'
 
 export const zh: Record<AdminMessageKey, string> = {
   'nav.dashboard': '工作台',
+  'nav.dailyMarket': '每日行情管理',
   'nav.noDeduction': '不减额买取',
   'nav.bulkCards': '批量上架',
   'nav.help': '帮助',

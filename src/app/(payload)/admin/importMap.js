@@ -46,6 +46,7 @@ import { DashboardView as DashboardView_8d5ccf53266e3797f61e9453e2f2d431 } from 
 import { HelpView as HelpView_b49611ccd828469519fd79e264a9eb51 } from '@/components/admin/HelpView'
 import { BulkCardsView as BulkCardsView_5cf67a04b30fda7277328471b9a4595b } from '@/components/admin/bulk-cards/BulkCardsView'
 import { NoDeductionView as NoDeductionView_c3ab5c9f6e34708506d407a61c7b25e5 } from '@/components/admin/no-deduction/NoDeductionView'
+import { MarketView as MarketView_e7930ccf5270b3d76022539b52917cc4 } from '@/components/admin/market/MarketView'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -98,5 +99,6 @@ export const importMap = {
   "@/components/admin/HelpView#HelpView": HelpView_b49611ccd828469519fd79e264a9eb51,
   "@/components/admin/bulk-cards/BulkCardsView#BulkCardsView": BulkCardsView_5cf67a04b30fda7277328471b9a4595b,
   "@/components/admin/no-deduction/NoDeductionView#NoDeductionView": NoDeductionView_c3ab5c9f6e34708506d407a61c7b25e5,
+  "@/components/admin/market/MarketView#MarketView": MarketView_e7930ccf5270b3d76022539b52917cc4,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }
