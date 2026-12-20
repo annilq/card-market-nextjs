@@ -115,8 +115,15 @@ export async function computeFingerprintForMedia(
   reader: MediaBytesReader,
 ): Promise<StoredCardFingerprint> {
   const bytes = await reader.read(media)
-  const fingerprint = await createCardImageFingerprint(bytes)
-  return { ...fingerprint, mediaId: media.id, filename: media.filename ?? null }
+  try {
+    const fingerprint = await createCardImageFingerprint(bytes)
+    return { ...fingerprint, mediaId: media.id, filename: media.filename ?? null }
+  } catch (error) {
+    // 附带字节数与文件头魔数，方便区分「对象不是图片」「被截断」「格式不受支持」。
+    const message = error instanceof Error ? error.message : String(error)
+    const head = bytes.subarray(0, 12).toString('hex') || '空'
+    throw new Error(`${message}（${bytes.length} 字节，文件头 ${head}）`)
+  }
 }
 
 /** 只接受当前算法版本且带 mediaId 的已存储指纹，旧版本会在下次刷新时被替换。 */

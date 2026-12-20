@@ -231,6 +231,13 @@ export const en: Record<AdminMessageKey, string> = {
   'fingerprint.has': 'Fingerprint ready',
   'fingerprint.missing': 'Fingerprint missing',
 
+  'cardImage.none': 'No image',
+  'cardImage.loading': 'Loading image',
+  'cardImage.open': 'Open original image',
+  'cardImage.missingFingerprint': 'Fingerprint missing for this image',
+  'cardImage.loadFailed': 'Image failed to display',
+  'cardImage.more': '{count} more',
+
   'taxonomy.filteredHint': 'Showing only {field} under the selected "{parent}"',
   'taxonomy.clearHint': 'Changing "{field}" clears the selected child categories',
   'taxonomy.chooseFirst': 'Select "{missing}" before "{field}"',

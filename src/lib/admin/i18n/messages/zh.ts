@@ -226,6 +226,13 @@ export const zh: Record<AdminMessageKey, string> = {
   'fingerprint.has': '已录指纹',
   'fingerprint.missing': '未录指纹',
 
+  'cardImage.none': '无图片',
+  'cardImage.loading': '图片加载中',
+  'cardImage.open': '查看原图',
+  'cardImage.missingFingerprint': '该图片缺少指纹',
+  'cardImage.loadFailed': '图片无法显示',
+  'cardImage.more': '另有 {count} 张',
+
   'taxonomy.filteredHint': '仅显示所选「{parent}」下的{field}',
   'taxonomy.clearHint': '切换「{field}」会自动清空已选的下级分类',
   'taxonomy.chooseFirst': '请先选择「{missing}」，再选择「{field}」',

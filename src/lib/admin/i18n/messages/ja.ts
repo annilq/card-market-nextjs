@@ -235,6 +235,13 @@ export const ja = {
   'fingerprint.has': '指紋登録済み',
   'fingerprint.missing': '指紋未登録',
 
+  'cardImage.none': '画像なし',
+  'cardImage.loading': '画像を読み込み中',
+  'cardImage.open': '元画像を開く',
+  'cardImage.missingFingerprint': 'この画像は指紋未登録です',
+  'cardImage.loadFailed': '画像を表示できません',
+  'cardImage.more': '他 {count} 件',
+
   'taxonomy.filteredHint': '選択した「{parent}」の{field}のみ表示しています',
   'taxonomy.clearHint': '「{field}」を変更すると、選択済みの下位分類がクリアされます',
   'taxonomy.chooseFirst': '先に「{missing}」を選択してから「{field}」を選択してください',

@@ -1462,6 +1462,65 @@ html[data-theme='dark'] .template-minimal {
   color: var(--theme-error-500);
 }
 
+/* ---------- 卡牌列表：图片缩略图 ---------- */
+.admin-cardimagecell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.admin-cardimagecell--empty {
+  color: var(--theme-elevation-400);
+}
+.admin-cardimagecell__thumb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 38px;
+  height: 53px;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 4px;
+  background-color: var(--theme-elevation-50);
+  color: var(--theme-elevation-400);
+  overflow: visible;
+}
+.admin-cardimagecell__thumb--missing {
+  border-color: var(--theme-error-500);
+}
+.admin-cardimagecell__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  object-fit: cover;
+}
+.admin-cardimagecell__placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  background-color: var(--theme-elevation-100);
+}
+.admin-cardimagecell__broken-icon {
+  width: 16px;
+  height: 16px;
+}
+.admin-cardimagecell__missing {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: var(--theme-error-500);
+  box-shadow: 0 0 0 2px var(--theme-bg);
+}
+.admin-cardimagecell__more {
+  font-size: 11px;
+  color: var(--theme-elevation-500);
+  white-space: nowrap;
+}
+
 /* ---------- 10. 无障碍：尊重「减少动态效果」 ---------- */
 @media (prefers-reduced-motion: reduce) {
   .btn,

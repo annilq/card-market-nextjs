@@ -42,7 +42,7 @@ export const Cards: CollectionConfig = {
   },
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'code', 'ip', 'price', 'fingerprintStatus', 'isHighValue', 'isNoDeduction', 'status', 'publicLink'],
+    defaultColumns: ['name', 'images', 'code', 'ip', 'price', 'fingerprintStatus', 'isHighValue', 'isNoDeduction', 'status', 'publicLink'],
     group: { zh: '商品', en: 'Catalog', ja: '商品' },
     // 后台列表搜索覆盖卡名 / 编号 / 稀有度名称。
     // 稀有度是关系字段，直接写 'rarity' 会被 Payload 的 like 降级成 equals（按 ID 比），
@@ -216,7 +216,14 @@ export const Cards: CollectionConfig = {
           relationTo: 'media',
           hasMany: true,
           // 选图要能看见缩略图：select 模式只渲染 alt 文本，drawer 打开媒体列表并带预览。
-          admin: { appearance: 'drawer', width: '67%' },
+          // 列表改用缩略图单元格替换默认的 alt 文本，图片名称作为 img 的 alt。
+          admin: {
+            appearance: 'drawer',
+            width: '67%',
+            components: {
+              Cell: '@/components/admin/CardImageCell#CardImageCell',
+            },
+          },
         },
       ],
     },
