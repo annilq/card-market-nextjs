@@ -2,6 +2,7 @@ services:
   app:
     build:
       context: .
+      target: runner
       # VPS 上 Docker bridge 的 MTU 与出口不一致，构建期 apt / npm 走 host 网络。
       network: host
       args:
