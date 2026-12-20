@@ -12,6 +12,7 @@ export interface CardMatchAttributes {
   setCode?: string | null
   series?: string | null
   rarity?: string | null
+  rarityNormalized?: string | null
   condition?: string | null
   price?: number | null
   priceType?: string | null
@@ -149,7 +150,7 @@ function buildAttributeFactors(
   const codeMatch = queryCode !== null && cardCode !== null ? queryCode === cardCode : null
   const nameMatch = detectNameMatch(attributes, card.name)
   const seriesMatch = detectLabelMatch(attributes.series, card.seriesName)
-  const rarityMatch = detectLabelMatch(attributes.rarity, card.rarityName)
+  const rarityMatch = detectLabelMatch(attributes.rarityNormalized ?? attributes.rarity, card.rarityName)
   let attributeScore = 0
   if (codeMatch === true) attributeScore += 0.7
   if (nameMatch === 'exact') attributeScore += 0.3
@@ -260,6 +261,56 @@ export function matchCardAgainstLibrary(
     ) {
       decision = 'needs_review'
     }
+  }
+  return {
+    decision,
+    top,
+    margin,
+    candidates: scored.slice(0, 5),
+    algorithmVersion: CARD_FINGERPRINT_VERSION,
+  }
+}
+
+export function matchCardAttributesAgainstLibrary(
+  attributes: CardMatchAttributes,
+  library: readonly CardLibraryEntry[],
+): CardMatchResult {
+  const scored: CardMatchCandidate[] = []
+  for (const card of library) {
+    const attributeResult = buildAttributeFactors(attributes, card)
+    if (attributeResult.factors.codeMatch !== true && attributeResult.factors.nameMatch === null) continue
+    scored.push({
+      card: {
+        id: card.id,
+        name: card.name,
+        code: card.code,
+        price: card.price,
+        imageUrl: card.imageUrl,
+        ipName: card.ipName,
+        seriesName: card.seriesName,
+        rarityName: card.rarityName,
+      },
+      score: round(attributeResult.score),
+      visualScore: 0,
+      attributeScore: round(attributeResult.score),
+      similarity: { artPHash: 0, artDHash: 0, fullPHash: 0, color: 0 },
+      factors: attributeResult.factors,
+      priceCheck: buildPriceCheck(attributes, card.price),
+    })
+  }
+  scored.sort((a, b) => b.score - a.score || a.card.id - b.card.id)
+  const top = scored[0] ?? null
+  const second = scored[1] ?? null
+  const margin = top && second ? round(top.score - second.score) : top ? 1 : 0
+  let decision: CardMatchDecision = 'no_match'
+  if (top) {
+    const autoMatch =
+      !top.factors.hardRejected &&
+      top.factors.codeMatch === true &&
+      top.factors.nameMatch !== null &&
+      margin >= 0.02
+    if (autoMatch) decision = 'auto_match'
+    else if (top.factors.codeMatch === true || top.factors.nameMatch !== null) decision = 'needs_review'
   }
   return {
     decision,

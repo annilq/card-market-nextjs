@@ -39,6 +39,8 @@ export const MODULES = [
   { slug: 'card-statuses', label: { zh: '卡牌状态', en: 'Card conditions', ja: 'カード状態' } },
   { slug: 'shops', label: { zh: '门店', en: 'Shops', ja: '店舗' } },
   { slug: 'messages', label: { zh: '访客留言', en: 'Messages', ja: 'お問い合わせ' } },
+  { slug: 'market-sources', label: { zh: '行情源', en: 'Market sources', ja: '相場ソース' } },
+  { slug: 'market-observations', label: { zh: '行情观测', en: 'Market observations', ja: '相場観測' } },
   { slug: 'media', label: { zh: '媒体素材', en: 'Media', ja: 'メディア' } },
   { slug: 'site-settings', label: { zh: '站点设置', en: 'Site settings', ja: 'サイト設定' } },
 ] as const

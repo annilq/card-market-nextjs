@@ -358,6 +358,13 @@
 - **图片处理**按图片源 URL 临时拉取原图到内存 / 临时文件，复用 `sharp` 做裁图 / 网格切分，处理完即释放，不落盘到图片目录；多模态抽取产出字段级置信度；按卡切分的结果带 `imageIndex + cardIndex` 幂等键，并在行情观测上保留图片源 URL 供复核。
 - **本地卡牌补录**：新字段走 `src/collections/*.ts` → `npm run payload migrate:create <name>` → `npm run payload migrate` → `npm run generate:types`；新增「卡包映射」集合；补录批量任务放 `scripts/`（或 Payload 自定义后台任务），按系列 / 批次写建议字段；后台「待核实」筛选与批量确认复用现有列表筛选 / 批量操作机制；补录不改 `price` 与买取标记。
 
+## 2026-12-20 实现补充：C6 同步契约（第一版）
+
+- 主项目新增集合 `market-sources`（来源唯一键 `sourceKey`、名称、来源类型市场 / 当地、抓取类型、目标、启用）与 `market-observations`（幂等键 `idempotencyKey`、来源关系、原链接、发布时间、图序号 / 卡序号、全部清洗后属性、证据 / 置信度 / 属性状态、可选 `sourceFingerprint`、归属卡牌、归属方式 `none | auto | manual`、匹配结论 / 分数 / 候选与同步时间）。不保存原帖全文与第三方图片。
+- 同步接口 `POST /api/market-observations/sync`，`Authorization: Bearer $MARKET_SYNC_TOKEN`；请求体 `{ source, items }`，一次最多 200 条；按 `sourceKey` upsert 行情源、按 `idempotencyKey` upsert 行情观测并返回逐条结果（`created | updated`、`observationId`、`cardId`、`cardLinkSource`、`matchDecision` 等）。
+- 主项目负责正式卡牌匹配：条目带有效 `cfp-v1` 指纹时先做视觉 + 属性匹配，无匹配或未带指纹时走纯属性匹配（编号 + 卡名，冲突硬拒绝）；仅 `auto_match` 自动归属卡牌。观测已人工改绑（`cardLinkSource = manual`）时，再同步保留人工归属、不覆盖。
+- 采集项目在 `draft_observations` 保存 `source_fingerprint`（由解析 / 重算匹配时生成），草稿编辑后同步状态重置为 `unsynced`；通过 CLI（`npm run sync`）或后台「同步到主项目」把未同步 / 同步失败草稿经 API 幂等同步，成功后标记 `synced`，失败保存 `sync_error` 供重试。
+
 ## Open Questions
 
 已按客户反馈收口：

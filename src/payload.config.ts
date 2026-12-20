@@ -24,6 +24,8 @@ import { CardStatuses } from '@/collections/CardStatuses'
 import { InfoPages } from '@/collections/InfoPages'
 import { Ips } from '@/collections/Ips'
 import { Media } from '@/collections/Media'
+import { MarketObservations } from '@/collections/MarketObservations'
+import { MarketSources } from '@/collections/MarketSources'
 import { Messages } from '@/collections/Messages'
 import { Rarities } from '@/collections/Rarities'
 import { Roles } from '@/collections/Roles'
@@ -150,6 +152,8 @@ export default buildConfig({
     InfoPages,
     Shops,
     Messages,
+    MarketSources,
+    MarketObservations,
   ],
   globals: [SiteSettings],
   /**
