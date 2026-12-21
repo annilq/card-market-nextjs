@@ -12,7 +12,7 @@ import { computePriceReferencesForCards, type PriceReferenceComputeSummary } fro
 
 export const MARKET_SYNC_SOURCE_TYPES = ['market', 'local'] as const
 export const MARKET_SYNC_PRICE_TYPES = ['buyback', 'sale', 'unknown'] as const
-export const MARKET_SYNC_KINDS = ['x-account', 'x-post', 'web-list', 'web-page'] as const
+export const MARKET_SYNC_KINDS = ['x-account', 'x-post', 'web-list', 'web-page', 'image-upload'] as const
 
 export type MarketSyncSourceType = (typeof MARKET_SYNC_SOURCE_TYPES)[number]
 export type MarketSyncPriceType = (typeof MARKET_SYNC_PRICE_TYPES)[number]

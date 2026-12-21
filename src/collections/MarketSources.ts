@@ -13,9 +13,9 @@ export const MarketSources: CollectionConfig = {
     defaultColumns: ['name', 'sourceKey', 'sourceType', 'enabled', 'updatedAt'],
     group: { zh: '行情', en: 'Market', ja: '相場' },
     description: {
-      zh: '由采集项目同步的外部行情来源（X 账号、网站）。来源类型决定观测参与市场价（大店）还是当地价（名古屋）。',
-      en: 'External market sources synced from the collector (X accounts, websites). Source type decides whether observations feed market price or local price.',
-      ja: '収集プロジェクトから同期される外部相場ソース（X アカウント・サイト）。ソース種別で市場価格か地域価格かを決めます。',
+      zh: '由采集项目同步的外部行情来源（X 账号、网站、手动上传图片）。来源类型决定观测参与市场价（大店）还是当地价（名古屋）。',
+      en: 'External market sources synced from the collector (X accounts, websites, uploaded images). Source type decides whether observations feed market price or local price.',
+      ja: '収集プロジェクトから同期される外部相場ソース（X アカウント・サイト・手動アップロード画像）。ソース種別で市場価格か地域価格かを決めます。',
     },
   },
   access: {
@@ -66,6 +66,7 @@ export const MarketSources: CollectionConfig = {
         { label: { zh: '指定推文', en: 'X post', ja: '指定投稿' }, value: 'x-post' },
         { label: { zh: '网站列表', en: 'Web list', ja: 'サイト一覧' }, value: 'web-list' },
         { label: { zh: '指定网页', en: 'Web page', ja: '指定ページ' }, value: 'web-page' },
+        { label: { zh: '上传图片', en: 'Image upload', ja: '画像アップロード' }, value: 'image-upload' },
       ],
     },
     {
@@ -74,9 +75,9 @@ export const MarketSources: CollectionConfig = {
       type: 'text',
       admin: {
         description: {
-          zh: 'X 账号 @handle 或网站地址。',
-          en: 'X @handle or website URL.',
-          ja: 'X の @handle またはサイト URL。',
+          zh: 'X 账号 @handle、网站地址，或上传来源标识（manual-upload:market / manual-upload:local）。',
+          en: 'X @handle, website URL, or upload source key (manual-upload:market / manual-upload:local).',
+          ja: 'X の @handle、サイト URL、またはアップロード元キー（manual-upload:market / manual-upload:local）。',
         },
       },
     },

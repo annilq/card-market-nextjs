@@ -21,6 +21,7 @@ import * as migration_20261203_000000_optional_sub_series from './20261203_00000
 import * as migration_20261220_000000_card_image_fingerprints from './20261220_000000_card_image_fingerprints';
 import * as migration_20261220_120000_market_observations from './20261220_120000_market_observations';
 import * as migration_20261220_150000_price_references from './20261220_150000_price_references';
+import * as migration_20261221_000000_image_upload_source_kind from './20261221_000000_image_upload_source_kind';
 
 export const migrations = [
   {
@@ -137,5 +138,10 @@ export const migrations = [
     up: migration_20261220_150000_price_references.up,
     down: migration_20261220_150000_price_references.down,
     name: '20261220_150000_price_references',
+  },
+  {
+    up: migration_20261221_000000_image_upload_source_kind.up,
+    down: migration_20261221_000000_image_upload_source_kind.down,
+    name: '20261221_000000_image_upload_source_kind',
   },
 ];
