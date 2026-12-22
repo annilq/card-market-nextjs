@@ -57,6 +57,8 @@ export interface CardMatchFactors {
   nameMatch: CardNameMatch
   seriesMatch: boolean | null
   rarityMatch: boolean | null
+  /** 价格相似度 0..1，由价格比例换算；任一侧缺少有效价格时为 null。 */
+  priceSimilarity: number | null
 }
 
 export interface CardMatchCandidate {
@@ -101,6 +103,30 @@ export const CARD_MATCH_CODE_EXACT_SIMILARITY = 0.99
 function round(value: number, digits = 3): number {
   const factor = 10 ** digits
   return Math.round(value * factor) / factor
+}
+
+export function resolveCardMatchImageUrl(
+  imagePath: string | null | undefined,
+  requestUrl: string,
+  publicBaseUrl: string | null | undefined = process.env.SITE_URL,
+): string | null {
+  const path = imagePath?.trim()
+  if (!path) return null
+  const configuredOrigin = publicBaseUrl?.trim()
+  const baseUrl = configuredOrigin ? safeOrigin(configuredOrigin) : null
+  try {
+    return new URL(path, baseUrl ?? requestUrl).toString()
+  } catch {
+    return path
+  }
+}
+
+function safeOrigin(raw: string): string | null {
+  try {
+    return new URL(raw).origin
+  } catch {
+    return null
+  }
 }
 
 export function normalizeMatchCode(raw: string | null | undefined): string | null {
@@ -246,6 +272,7 @@ function compareCardCode(
 interface MatchFactorResult {
   score: number
   factors: CardMatchFactors
+  priceCheck: CardPriceCheck | null
 }
 
 function buildAttributeFactors(
@@ -264,6 +291,7 @@ function buildAttributeFactors(
   if (seriesMatch === true) attributeScore += 0.08
   if (rarityMatch === true) attributeScore += 0.07
   attributeScore = Math.min(1, attributeScore)
+  const priceCheck = buildPriceCheck(attributes, card.price)
   return {
     score: attributeScore,
     factors: {
@@ -272,8 +300,22 @@ function buildAttributeFactors(
       nameMatch,
       seriesMatch,
       rarityMatch,
+      priceSimilarity: priceCheck ? round(1 / priceCheck.ratio) : null,
     },
+    priceCheck,
   }
+}
+
+function combineMatchScore(
+  visualScore: number | null,
+  attributeScore: number,
+  priceSimilarity: number | null,
+): number {
+  if (priceSimilarity === null) {
+    return round(visualScore === null ? attributeScore : visualScore * 0.8 + attributeScore * 0.2)
+  }
+  if (visualScore === null) return round(attributeScore * 0.95 + priceSimilarity * 0.05)
+  return round(visualScore * 0.75 + attributeScore * 0.2 + priceSimilarity * 0.05)
 }
 
 function buildPriceCheck(
@@ -285,11 +327,13 @@ function buildPriceCheck(
   if (typeof cardPrice !== 'number' || !Number.isFinite(cardPrice) || cardPrice <= 0) return null
   const ratio = round(Math.max(queryPrice, cardPrice) / Math.min(queryPrice, cardPrice), 2)
   const status: CardPriceCheck['status'] = ratio <= 1.5 ? 'close' : ratio <= 3 ? 'moderate' : 'far'
-  return {
-    status,
-    ratio,
-    note: '价格差异仅用于异常提示，不参与卡牌身份判定',
-  }
+  const note =
+    status === 'far'
+      ? '价格差异超过 3×，可能是初版 / 复刻或不同版本，需要人工确认'
+      : status === 'moderate'
+        ? '价格差异较大，建议人工复核'
+        : '价格接近'
+  return { status, ratio, note }
 }
 
 function candidateCard(card: CardLibraryEntry): CardMatchCandidate['card'] {
@@ -330,7 +374,7 @@ export function matchCardAgainstLibrary(
     const visualScore = Math.max(0, bestVisual)
     const attributeResult = buildAttributeFactors(request.attributes, card)
     const codeSimilarity = attributeResult.factors.codeSimilarity
-    const score = visualScore * 0.8 + attributeResult.score * 0.2
+    const score = combineMatchScore(visualScore, attributeResult.score, attributeResult.factors.priceSimilarity)
     const codeStrongResembles =
       codeSimilarity !== null && codeSimilarity >= CARD_MATCH_CODE_STRONG_SIMILARITY
     const nameExact = attributeResult.factors.nameMatch === 'exact'
@@ -347,7 +391,7 @@ export function matchCardAgainstLibrary(
       attributeScore: round(attributeResult.score),
       similarity: bestSimilarity,
       factors: attributeResult.factors,
-      priceCheck: buildPriceCheck(request.attributes, card.price),
+      priceCheck: attributeResult.priceCheck,
     })
   }
   scored.sort((a, b) => b.score - a.score || a.card.id - b.card.id)
@@ -361,10 +405,12 @@ export function matchCardAgainstLibrary(
       top.factors.codeSimilarity !== null &&
       top.factors.codeSimilarity >= CARD_MATCH_CODE_EXACT_SIMILARITY
     const seriesContradicted = top.factors.seriesMatch === false
+    const priceRequiresConfirmation = top.priceCheck?.status === 'far'
     const autoMatch =
-      (top.visualScore >= CARD_MATCH_AUTO_VISUAL_THRESHOLD && margin >= CARD_MATCH_AUTO_MARGIN) ||
-      (top.visualScore >= 0.8 && codeExact && !seriesContradicted && margin >= 0.02) ||
-      (top.visualScore >= 0.85 && nameExact && !seriesContradicted && margin >= 0.03)
+      !priceRequiresConfirmation &&
+      ((top.visualScore >= CARD_MATCH_AUTO_VISUAL_THRESHOLD && margin >= CARD_MATCH_AUTO_MARGIN) ||
+        (top.visualScore >= 0.8 && codeExact && !seriesContradicted && margin >= 0.02) ||
+        (top.visualScore >= 0.85 && nameExact && !seriesContradicted && margin >= 0.03))
     decision = autoMatch ? 'auto_match' : 'needs_review'
   }
   return {
@@ -389,12 +435,12 @@ export function matchCardAttributesAgainstLibrary(
     if (!codeResembles && attributeResult.factors.nameMatch === null) continue
     scored.push({
       card: candidateCard(card),
-      score: round(attributeResult.score),
+      score: combineMatchScore(null, attributeResult.score, attributeResult.factors.priceSimilarity),
       visualScore: 0,
       attributeScore: round(attributeResult.score),
       similarity: { artPHash: 0, artDHash: 0, fullPHash: 0, color: 0 },
       factors: attributeResult.factors,
-      priceCheck: buildPriceCheck(attributes, card.price),
+      priceCheck: attributeResult.priceCheck,
     })
   }
   scored.sort((a, b) => b.score - a.score || a.card.id - b.card.id)
@@ -406,7 +452,9 @@ export function matchCardAttributesAgainstLibrary(
     const codeExact =
       top.factors.codeSimilarity !== null &&
       top.factors.codeSimilarity >= CARD_MATCH_CODE_EXACT_SIMILARITY
+    const priceRequiresConfirmation = top.priceCheck?.status === 'far'
     const autoMatch =
+      !priceRequiresConfirmation &&
       codeExact &&
       top.factors.nameMatch !== null &&
       top.factors.seriesMatch !== false &&

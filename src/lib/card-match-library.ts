@@ -1,5 +1,5 @@
 import { getPayloadClient } from '@/lib/payload'
-import type { CardLibraryEntry } from '@/lib/card-match'
+import { resolveCardMatchImageUrl, type CardLibraryEntry } from '@/lib/card-match'
 import { isCardImageFingerprint, type CardImageFingerprint } from '@/lib/card-image-fingerprint'
 
 interface PgPool {
@@ -159,15 +159,6 @@ async function loadRawLibrary(): Promise<RawLibraryEntry[]> {
   return promise
 }
 
-function resolveImageUrl(imagePath: string | null, requestUrl: string): string | null {
-  if (!imagePath) return null
-  try {
-    return new URL(imagePath, requestUrl).toString()
-  } catch {
-    return imagePath
-  }
-}
-
 export async function loadCardMatchLibrary(requestUrl: string): Promise<CardLibraryEntry[]> {
   const entries = await loadRawLibrary()
   return entries.map((entry) => ({
@@ -179,6 +170,6 @@ export async function loadCardMatchLibrary(requestUrl: string): Promise<CardLibr
     seriesName: entry.seriesName,
     rarityName: entry.rarityName,
     fingerprints: entry.fingerprints,
-    imageUrl: resolveImageUrl(entry.imagePath, requestUrl),
+    imageUrl: resolveCardMatchImageUrl(entry.imagePath, requestUrl),
   }))
 }

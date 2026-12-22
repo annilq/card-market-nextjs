@@ -5,6 +5,7 @@ import {
   matchCardAgainstLibrary,
   matchCardAttributesAgainstLibrary,
   parseCardMatchRequest,
+  resolveCardMatchImageUrl,
   type CardLibraryEntry,
 } from '../src/lib/card-match'
 import type { CardImageFingerprint } from '../src/lib/card-image-fingerprint'
@@ -206,4 +207,106 @@ test('attribute-only matching treats a shared collector number as ambiguous inst
   assert.equal(withSeries.top?.card.id, 31)
   assert.equal(withSeries.decision, 'auto_match')
   assert.equal(withSeries.candidates.find((candidate) => candidate.card.id === 32)?.factors.codeSimilarity, 0.25)
+})
+
+test('a far price gap blocks auto-match and requires confirmation even when the card image matches', () => {
+  const far = matchCardAgainstLibrary(
+    {
+      fingerprint,
+      attributes: {
+        cardName: 'ピカチュウEX',
+        collectorNo: '094/087',
+        setCode: 'CP6',
+        price: 1,
+      },
+    },
+    library,
+  )
+  assert.equal(far.top?.card.id, 1)
+  assert.equal(far.top?.priceCheck?.status, 'far')
+  assert.match(far.top?.priceCheck?.note ?? '', /需要人工确认/)
+  assert.equal(far.decision, 'needs_review')
+
+  const close = matchCardAgainstLibrary(
+    {
+      fingerprint,
+      attributes: {
+        cardName: 'ピカチュウEX',
+        collectorNo: '094/087',
+        setCode: 'CP6',
+        price: 750000,
+      },
+    },
+    library,
+  )
+  assert.equal(close.top?.card.id, 1)
+  assert.equal(close.top?.priceCheck?.status, 'close')
+  assert.equal(close.decision, 'auto_match')
+})
+
+test('attribute-only matching also requires confirmation when the price gap is far', () => {
+  const far = matchCardAttributesAgainstLibrary(
+    {
+      cardName: 'ピカチュウEX',
+      collectorNo: '094/087',
+      setCode: 'CP6',
+      price: 1,
+    },
+    library,
+  )
+  assert.equal(far.top?.card.id, 1)
+  assert.equal(far.top?.priceCheck?.status, 'far')
+  assert.equal(far.decision, 'needs_review')
+})
+
+test('price similarity participates in ranking when visual and attribute signals tie', () => {
+  const pricedLibrary: CardLibraryEntry[] = [
+    { ...library[0]!, id: 41, price: 800000, fingerprints: [fingerprint] },
+    { ...library[0]!, id: 42, price: 200000, fingerprints: [fingerprint] },
+  ]
+  const result = matchCardAgainstLibrary(
+    {
+      fingerprint,
+      attributes: {
+        cardName: 'ピカチュウEX',
+        collectorNo: '094/087',
+        setCode: 'CP6',
+        price: 790000,
+      },
+    },
+    pricedLibrary,
+  )
+  assert.equal(result.top?.card.id, 41)
+  assert.ok((result.candidates[0]?.score ?? 0) > (result.candidates[1]?.score ?? 0))
+  assert.ok(
+    (result.candidates[0]?.factors.priceSimilarity ?? 0) >
+      (result.candidates[1]?.factors.priceSimilarity ?? 0),
+  )
+})
+
+test('card match image URLs prefer the configured public site origin over the internal request host', () => {
+  assert.equal(
+    resolveCardMatchImageUrl(
+      '/api/media/file/3721.webp',
+      'http://0.0.0.0:3100/api/card-match',
+      'https://www.koduckya.jp',
+    ),
+    'https://www.koduckya.jp/api/media/file/3721.webp',
+  )
+  assert.equal(
+    resolveCardMatchImageUrl(
+      '/api/media/file/3721.webp',
+      'http://localhost:3100/api/card-match',
+      null,
+    ),
+    'http://localhost:3100/api/media/file/3721.webp',
+  )
+  assert.equal(
+    resolveCardMatchImageUrl(
+      'https://media.example.test/3721.webp',
+      'http://0.0.0.0:3100/api/card-match',
+      'https://www.koduckya.jp',
+    ),
+    'https://media.example.test/3721.webp',
+  )
 })
