@@ -262,12 +262,10 @@ export function matchMarketObservation(
   attributes: CardMatchAttributes,
   library: readonly CardLibraryEntry[],
 ): CardMatchResult {
-  const attributeResult = matchCardAttributesAgainstLibrary(attributes, library)
   if (fingerprint !== null) {
-    const visualResult = matchCardAgainstLibrary({ fingerprint, attributes }, library)
-    if (visualResult.decision !== 'no_match') return visualResult
+    return matchCardAgainstLibrary({ fingerprint, attributes }, library)
   }
-  return attributeResult
+  return matchCardAttributesAgainstLibrary(attributes, library)
 }
 
 function observationData(item: MarketSyncObservationInput) {

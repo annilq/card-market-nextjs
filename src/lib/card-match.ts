@@ -306,16 +306,19 @@ function buildAttributeFactors(
   }
 }
 
+export const CARD_MATCH_VISUAL_WEIGHT = 0.9
+export const CARD_MATCH_PRICE_WEIGHT = 0.1
+
+/** 卡牌库匹配只看图片指纹相似度与价格，属性因子仅保留为诊断信息，不参与打分。 */
 function combineMatchScore(
   visualScore: number | null,
-  attributeScore: number,
   priceSimilarity: number | null,
 ): number {
-  if (priceSimilarity === null) {
-    return round(visualScore === null ? attributeScore : visualScore * 0.8 + attributeScore * 0.2)
-  }
-  if (visualScore === null) return round(attributeScore * 0.95 + priceSimilarity * 0.05)
-  return round(visualScore * 0.75 + attributeScore * 0.2 + priceSimilarity * 0.05)
+  if (visualScore === null) return 0
+  if (priceSimilarity === null) return round(visualScore)
+  return round(
+    visualScore * CARD_MATCH_VISUAL_WEIGHT + priceSimilarity * CARD_MATCH_PRICE_WEIGHT,
+  )
 }
 
 function buildPriceCheck(
@@ -373,16 +376,9 @@ export function matchCardAgainstLibrary(
     if (bestSimilarity === null) continue
     const visualScore = Math.max(0, bestVisual)
     const attributeResult = buildAttributeFactors(request.attributes, card)
-    const codeSimilarity = attributeResult.factors.codeSimilarity
-    const score = combineMatchScore(visualScore, attributeResult.score, attributeResult.factors.priceSimilarity)
-    const codeStrongResembles =
-      codeSimilarity !== null && codeSimilarity >= CARD_MATCH_CODE_STRONG_SIMILARITY
-    const nameExact = attributeResult.factors.nameMatch === 'exact'
-    // 视觉与编号必须一起看：编号完全一致但图面明显不同不能单独成为候选；图面接近但编号不同也不硬拒绝。
-    const qualifies =
-      visualScore >= CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD ||
-      (codeStrongResembles && visualScore >= 0.5) ||
-      (nameExact && visualScore >= 0.6)
+    const score = combineMatchScore(visualScore, attributeResult.factors.priceSimilarity)
+    // 属性（卡名 / 编号 / 系列 / 罕贵）不参与候选与判定，只按图片指纹相似度召回。
+    const qualifies = visualScore >= CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD
     if (!qualifies) continue
     scored.push({
       card: candidateCard(card),
@@ -400,17 +396,11 @@ export function matchCardAgainstLibrary(
   const margin = top && second ? round(top.score - second.score) : top ? 1 : 0
   let decision: CardMatchDecision = 'no_match'
   if (top) {
-    const nameExact = top.factors.nameMatch === 'exact'
-    const codeExact =
-      top.factors.codeSimilarity !== null &&
-      top.factors.codeSimilarity >= CARD_MATCH_CODE_EXACT_SIMILARITY
-    const seriesContradicted = top.factors.seriesMatch === false
     const priceRequiresConfirmation = top.priceCheck?.status === 'far'
     const autoMatch =
       !priceRequiresConfirmation &&
-      ((top.visualScore >= CARD_MATCH_AUTO_VISUAL_THRESHOLD && margin >= CARD_MATCH_AUTO_MARGIN) ||
-        (top.visualScore >= 0.8 && codeExact && !seriesContradicted && margin >= 0.02) ||
-        (top.visualScore >= 0.85 && nameExact && !seriesContradicted && margin >= 0.03))
+      top.visualScore >= CARD_MATCH_AUTO_VISUAL_THRESHOLD &&
+      margin >= CARD_MATCH_AUTO_MARGIN
     decision = autoMatch ? 'auto_match' : 'needs_review'
   }
   return {
@@ -423,49 +413,15 @@ export function matchCardAgainstLibrary(
 }
 
 export function matchCardAttributesAgainstLibrary(
-  attributes: CardMatchAttributes,
-  library: readonly CardLibraryEntry[],
+  _attributes: CardMatchAttributes,
+  _library: readonly CardLibraryEntry[],
 ): CardMatchResult {
-  const scored: CardMatchCandidate[] = []
-  for (const card of library) {
-    const attributeResult = buildAttributeFactors(attributes, card)
-    const codeSimilarity = attributeResult.factors.codeSimilarity
-    const codeResembles =
-      codeSimilarity !== null && codeSimilarity >= CARD_MATCH_CODE_CANDIDATE_SIMILARITY
-    if (!codeResembles && attributeResult.factors.nameMatch === null) continue
-    scored.push({
-      card: candidateCard(card),
-      score: combineMatchScore(null, attributeResult.score, attributeResult.factors.priceSimilarity),
-      visualScore: 0,
-      attributeScore: round(attributeResult.score),
-      similarity: { artPHash: 0, artDHash: 0, fullPHash: 0, color: 0 },
-      factors: attributeResult.factors,
-      priceCheck: attributeResult.priceCheck,
-    })
-  }
-  scored.sort((a, b) => b.score - a.score || a.card.id - b.card.id)
-  const top = scored[0] ?? null
-  const second = scored[1] ?? null
-  const margin = top && second ? round(top.score - second.score) : top ? 1 : 0
-  let decision: CardMatchDecision = 'no_match'
-  if (top) {
-    const codeExact =
-      top.factors.codeSimilarity !== null &&
-      top.factors.codeSimilarity >= CARD_MATCH_CODE_EXACT_SIMILARITY
-    const priceRequiresConfirmation = top.priceCheck?.status === 'far'
-    const autoMatch =
-      !priceRequiresConfirmation &&
-      codeExact &&
-      top.factors.nameMatch !== null &&
-      top.factors.seriesMatch !== false &&
-      margin >= 0.02
-    decision = autoMatch ? 'auto_match' : 'needs_review'
-  }
+  // 无卡面指纹的草稿不再使用属性匹配，统一返回无匹配。
   return {
-    decision,
-    top,
-    margin,
-    candidates: scored.slice(0, 5),
+    decision: 'no_match',
+    top: null,
+    margin: 0,
+    candidates: [],
     algorithmVersion: CARD_FINGERPRINT_VERSION,
   }
 }
