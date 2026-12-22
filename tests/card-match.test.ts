@@ -17,6 +17,14 @@ const fingerprint: CardImageFingerprint = {
   palette: Array.from({ length: 48 }, (_, index) => index),
 }
 
+const alternateFingerprint: CardImageFingerprint = {
+  version: 'cfp-v1',
+  artPHash: 'f0f0f0f0f0f0f0f0',
+  artDHash: 'f0f0f0f0f0f0f0f0',
+  fullPHash: 'f0f0f0f0f0f0f0f0',
+  palette: Array.from({ length: 48 }, (_, index) => 255 - index),
+}
+
 const library: CardLibraryEntry[] = [
   {
     id: 1,
@@ -104,4 +112,98 @@ test('visual matching continues to work alongside the nullable request type', ()
   )
   assert.equal(result.decision, 'auto_match')
   assert.equal(result.top?.card.id, 1)
+})
+
+test('visual similarity and number similarity are evaluated together without hard-rejecting code mismatches', () => {
+  const sameNumberLibrary: CardLibraryEntry[] = [
+    {
+      ...library[0]!,
+      id: 11,
+      name: 'ピカチュウEX',
+      code: 'CP6 094/087',
+      seriesName: 'XY',
+      fingerprints: [fingerprint],
+    },
+    {
+      ...library[0]!,
+      id: 12,
+      name: 'ピカチュウEX',
+      code: 'SV2 094/087',
+      seriesName: 'SV',
+      fingerprints: [alternateFingerprint],
+    },
+  ]
+
+  const wrongSeriesCode = matchCardAgainstLibrary(
+    {
+      fingerprint,
+      attributes: { cardName: 'ピカチュウEX', collectorNo: '094/087', setCode: 'SV2' },
+    },
+    sameNumberLibrary,
+  )
+  assert.equal(wrongSeriesCode.top?.card.id, 11)
+  assert.equal(wrongSeriesCode.decision, 'auto_match')
+  assert.equal(wrongSeriesCode.top?.factors.codeMatch, false)
+  assert.equal(wrongSeriesCode.top?.factors.codeSimilarity, 0.25)
+
+  const rightSeriesByVisual = matchCardAgainstLibrary(
+    {
+      fingerprint: alternateFingerprint,
+      attributes: { cardName: 'ピカチュウEX', collectorNo: '094/087', setCode: 'CP6' },
+    },
+    sameNumberLibrary,
+  )
+  assert.equal(rightSeriesByVisual.top?.card.id, 12)
+  assert.equal(rightSeriesByVisual.decision, 'auto_match')
+  assert.equal(rightSeriesByVisual.top?.factors.codeSimilarity, 0.25)
+})
+
+test('number similarity breaks ties when visual similarity is equal across series', () => {
+  const sameArtLibrary: CardLibraryEntry[] = [
+    { ...library[0]!, id: 21, code: 'CP6 094/087', seriesName: 'XY', fingerprints: [fingerprint] },
+    { ...library[0]!, id: 22, code: 'SV2 094/087', seriesName: 'SV', fingerprints: [fingerprint] },
+  ]
+
+  const result = matchCardAgainstLibrary(
+    {
+      fingerprint,
+      attributes: { cardName: 'ピカチュウEX', collectorNo: '094/087', setCode: 'SV2', series: 'SV' },
+    },
+    sameArtLibrary,
+  )
+  assert.equal(result.top?.card.id, 22)
+  assert.equal(result.top?.factors.codeSimilarity, 1)
+  assert.equal(result.candidates.find((candidate) => candidate.card.id === 21)?.factors.codeSimilarity, 0.25)
+  assert.equal(result.decision, 'auto_match')
+})
+
+test('attribute-only matching treats a shared collector number as ambiguous instead of an identifier', () => {
+  const sameNumberLibrary: CardLibraryEntry[] = [
+    { ...library[0]!, id: 31, code: 'CP6 094/087', seriesName: 'XY', fingerprints: [] },
+    { ...library[0]!, id: 32, code: 'SV2 094/087', seriesName: 'SV', fingerprints: [] },
+  ]
+
+  const numberOnly = matchCardAttributesAgainstLibrary(
+    { cardName: 'ピカチュウEX', collectorNo: '094/087' },
+    sameNumberLibrary,
+  )
+  assert.equal(numberOnly.decision, 'needs_review')
+  assert.equal(numberOnly.margin, 0)
+  assert.equal(numberOnly.candidates.length, 2)
+  assert.equal(numberOnly.candidates[0]?.factors.codeSimilarity, 0.8)
+
+  const withoutName = matchCardAttributesAgainstLibrary(
+    { collectorNo: '094/087', setCode: 'CP6' },
+    sameNumberLibrary,
+  )
+  assert.equal(withoutName.top?.card.id, 31)
+  assert.equal(withoutName.decision, 'needs_review')
+
+  const withSeries = matchCardAttributesAgainstLibrary(
+    { cardName: 'ピカチュウEX', collectorNo: '094/087', setCode: 'CP6', series: 'XY' },
+    sameNumberLibrary,
+  )
+  assert.equal(withSeries.top?.card.id, 31)
+  assert.equal(withSeries.decision, 'auto_match')
+  assert.equal(withSeries.candidates.find((candidate) => candidate.card.id === 32)?.factors.codeSimilarity, 0.25)
 })

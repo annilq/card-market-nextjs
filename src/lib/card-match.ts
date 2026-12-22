@@ -50,12 +50,13 @@ export interface CardPriceCheck {
 }
 
 export interface CardMatchFactors {
+  /** 完整编号（系列码 + 收藏编号）完全一致时为 true；仅作展示兼容，编号不是唯一标识。 */
   codeMatch: boolean | null
+  /** 编号相似度 0..1；不同系列的相同收藏编号只得到部分相似度。 */
+  codeSimilarity: number | null
   nameMatch: CardNameMatch
   seriesMatch: boolean | null
   rarityMatch: boolean | null
-  hardRejected: boolean
-  rejectionReason: string | null
 }
 
 export interface CardMatchCandidate {
@@ -93,6 +94,9 @@ export interface CardMatchResult {
 export const CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD = 0.78
 export const CARD_MATCH_AUTO_VISUAL_THRESHOLD = 0.9
 export const CARD_MATCH_AUTO_MARGIN = 0.04
+export const CARD_MATCH_CODE_CANDIDATE_SIMILARITY = 0.25
+export const CARD_MATCH_CODE_STRONG_SIMILARITY = 0.8
+export const CARD_MATCH_CODE_EXACT_SIMILARITY = 0.99
 
 function round(value: number, digits = 3): number {
   const factor = 10 ** digits
@@ -151,49 +155,123 @@ function compactMatchCode(raw: string | null | undefined): string | null {
   return normalized === null ? null : normalized.replace(/[-_]/g, '')
 }
 
-function detectCodeMatch(
+interface ParsedCardCode {
+  full: string
+  set: string | null
+  collector: string | null
+}
+
+function parseCardCode(cardCodeRaw: string | null): ParsedCardCode | null {
+  const full = compactMatchCode(cardCodeRaw)
+  if (full === null) return null
+  const normalized = cardCodeRaw!.normalize('NFKC').trim().toUpperCase()
+  const tokens = normalized.split(/\s+/).filter((token) => token !== '')
+  if (tokens.length >= 2) {
+    const collector = compactMatchCode(tokens[tokens.length - 1])
+    const set = compactMatchCode(tokens.slice(0, -1).join(''))
+    return { full, set, collector }
+  }
+  return { full, set: null, collector: null }
+}
+
+function bigramDice(left: string, right: string): number {
+  if (left === right) return 1
+  if (left.length < 2 || right.length < 2) return 0
+  const leftBigrams = new Map<string, number>()
+  for (let i = 0; i < left.length - 1; i += 1) {
+    const gram = left.slice(i, i + 2)
+    leftBigrams.set(gram, (leftBigrams.get(gram) ?? 0) + 1)
+  }
+  let overlap = 0
+  for (let i = 0; i < right.length - 1; i += 1) {
+    const gram = right.slice(i, i + 2)
+    const remaining = leftBigrams.get(gram) ?? 0
+    if (remaining > 0) {
+      overlap += 1
+      leftBigrams.set(gram, remaining - 1)
+    }
+  }
+  return (2 * overlap) / (left.length - 1 + (right.length - 1))
+}
+
+interface CodeComparison {
+  exact: boolean | null
+  similarity: number | null
+}
+
+function compareCardCode(
   attributes: CardMatchAttributes,
   cardCodeRaw: string | null,
-): boolean | null {
-  const queryCode = compactMatchCode(attributes.collectorNo)
-  const cardCode = compactMatchCode(cardCodeRaw)
-  if (queryCode === null || cardCode === null) return null
-  if (queryCode === cardCode) return true
-  // 采集端 attributes 常把 setCode 与 collectorNo 分开放置，而卡牌 code 是合写形式（如 CP6 094/087）。
-  const setCode = compactMatchCode(attributes.setCode)
-  if (setCode !== null && !queryCode.startsWith(setCode)) {
-    return `${setCode}${queryCode}` === cardCode
+): CodeComparison {
+  const queryCollector = compactMatchCode(attributes.collectorNo)
+  const parsedCard = parseCardCode(cardCodeRaw)
+  if (queryCollector === null || parsedCard === null) return { exact: null, similarity: null }
+  const querySet = compactMatchCode(attributes.setCode)
+  const cardFull = parsedCard.full
+  const exact =
+    queryCollector === cardFull ||
+    (querySet !== null && `${querySet}${queryCollector}` === cardFull)
+  if (exact) return { exact: true, similarity: 1 }
+
+  const collectorMatches =
+    parsedCard.collector !== null
+      ? queryCollector === parsedCard.collector
+      : cardFull.endsWith(queryCollector)
+  const setMatches =
+    querySet === null
+      ? null
+      : parsedCard.set !== null
+        ? querySet === parsedCard.set
+        : cardFull.startsWith(querySet)
+
+  if (collectorMatches) {
+    // 收藏编号相同只说明可能是同编号的另一系列 / 另一卡包，不能当作唯一身份。
+    if (querySet !== null && setMatches === false) return { exact: false, similarity: 0.25 }
+    if (querySet !== null && setMatches === true) return { exact: false, similarity: 0.98 }
+    if (querySet !== null) return { exact: false, similarity: 0.85 }
+    return { exact: false, similarity: 0.8 }
   }
-  return false
+
+  if (setMatches === true) {
+    const cardCollector = parsedCard.collector ?? cardFull
+    const partial = 0.1 + 0.25 * bigramDice(queryCollector, cardCollector)
+    return { exact: false, similarity: round(Math.min(0.4, partial), 3) }
+  }
+
+  const composite = querySet === null ? queryCollector : `${querySet}${queryCollector}`
+  const fallback = round(Math.min(0.15, 0.15 * bigramDice(composite, cardFull)), 3)
+  return { exact: false, similarity: fallback }
+}
+
+interface MatchFactorResult {
+  score: number
+  factors: CardMatchFactors
 }
 
 function buildAttributeFactors(
   attributes: CardMatchAttributes,
   card: CardLibraryEntry,
-): { score: number; factors: CardMatchFactors } {
-  const codeMatch = detectCodeMatch(attributes, card.code)
+): MatchFactorResult {
+  const code = compareCardCode(attributes, card.code)
+  const codeMatch = code.exact
+  const codeSimilarity = code.similarity
   const nameMatch = detectNameMatch(attributes, card.name)
   const seriesMatch = detectLabelMatch(attributes.series, card.seriesName)
   const rarityMatch = detectLabelMatch(attributes.rarityNormalized ?? attributes.rarity, card.rarityName)
-  let attributeScore = 0
-  if (codeMatch === true) attributeScore += 0.7
+  let attributeScore = (codeSimilarity ?? 0) * 0.7
   if (nameMatch === 'exact') attributeScore += 0.3
   else if (nameMatch === 'partial') attributeScore += 0.15
-  if (codeMatch !== true && nameMatch === null) {
-    if (seriesMatch === true) attributeScore += 0.08
-    if (rarityMatch === true) attributeScore += 0.07
-  }
+  if (seriesMatch === true) attributeScore += 0.08
+  if (rarityMatch === true) attributeScore += 0.07
   attributeScore = Math.min(1, attributeScore)
-  const hardRejected = codeMatch === false
   return {
     score: attributeScore,
     factors: {
       codeMatch,
+      codeSimilarity: codeSimilarity === null ? null : round(codeSimilarity),
       nameMatch,
       seriesMatch,
       rarityMatch,
-      hardRejected,
-      rejectionReason: hardRejected ? '编号不一致' : null,
     },
   }
 }
@@ -211,6 +289,19 @@ function buildPriceCheck(
     status,
     ratio,
     note: '价格差异仅用于异常提示，不参与卡牌身份判定',
+  }
+}
+
+function candidateCard(card: CardLibraryEntry): CardMatchCandidate['card'] {
+  return {
+    id: card.id,
+    name: card.name,
+    code: card.code,
+    price: card.price,
+    imageUrl: card.imageUrl,
+    ipName: card.ipName,
+    seriesName: card.seriesName,
+    rarityName: card.rarityName,
   }
 }
 
@@ -238,24 +329,19 @@ export function matchCardAgainstLibrary(
     if (bestSimilarity === null) continue
     const visualScore = Math.max(0, bestVisual)
     const attributeResult = buildAttributeFactors(request.attributes, card)
-    let score = visualScore * 0.8 + attributeResult.score * 0.2
-    if (attributeResult.factors.hardRejected) score *= 0.6
+    const codeSimilarity = attributeResult.factors.codeSimilarity
+    const score = visualScore * 0.8 + attributeResult.score * 0.2
+    const codeStrongResembles =
+      codeSimilarity !== null && codeSimilarity >= CARD_MATCH_CODE_STRONG_SIMILARITY
+    const nameExact = attributeResult.factors.nameMatch === 'exact'
+    // 视觉与编号必须一起看：编号完全一致但图面明显不同不能单独成为候选；图面接近但编号不同也不硬拒绝。
     const qualifies =
       visualScore >= CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD ||
-      attributeResult.factors.codeMatch === true ||
-      (attributeResult.factors.nameMatch === 'exact' && visualScore >= 0.6)
+      (codeStrongResembles && visualScore >= 0.5) ||
+      (nameExact && visualScore >= 0.6)
     if (!qualifies) continue
     scored.push({
-      card: {
-        id: card.id,
-        name: card.name,
-        code: card.code,
-        price: card.price,
-        imageUrl: card.imageUrl,
-        ipName: card.ipName,
-        seriesName: card.seriesName,
-        rarityName: card.rarityName,
-      },
+      card: candidateCard(card),
       score: round(score),
       visualScore: round(visualScore),
       attributeScore: round(attributeResult.score),
@@ -270,21 +356,16 @@ export function matchCardAgainstLibrary(
   const margin = top && second ? round(top.score - second.score) : top ? 1 : 0
   let decision: CardMatchDecision = 'no_match'
   if (top) {
-    const codeMatch = top.factors.codeMatch === true
     const nameExact = top.factors.nameMatch === 'exact'
+    const codeExact =
+      top.factors.codeSimilarity !== null &&
+      top.factors.codeSimilarity >= CARD_MATCH_CODE_EXACT_SIMILARITY
+    const seriesContradicted = top.factors.seriesMatch === false
     const autoMatch =
-      !top.factors.hardRejected &&
-      ((top.visualScore >= CARD_MATCH_AUTO_VISUAL_THRESHOLD && margin >= CARD_MATCH_AUTO_MARGIN) ||
-        (top.visualScore >= 0.8 && codeMatch && margin >= 0.02) ||
-        (top.visualScore >= 0.85 && nameExact && margin >= 0.03))
-    if (autoMatch) decision = 'auto_match'
-    else if (
-      top.visualScore >= CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD ||
-      codeMatch ||
-      (nameExact && top.visualScore >= 0.6)
-    ) {
-      decision = 'needs_review'
-    }
+      (top.visualScore >= CARD_MATCH_AUTO_VISUAL_THRESHOLD && margin >= CARD_MATCH_AUTO_MARGIN) ||
+      (top.visualScore >= 0.8 && codeExact && !seriesContradicted && margin >= 0.02) ||
+      (top.visualScore >= 0.85 && nameExact && !seriesContradicted && margin >= 0.03)
+    decision = autoMatch ? 'auto_match' : 'needs_review'
   }
   return {
     decision,
@@ -302,18 +383,12 @@ export function matchCardAttributesAgainstLibrary(
   const scored: CardMatchCandidate[] = []
   for (const card of library) {
     const attributeResult = buildAttributeFactors(attributes, card)
-    if (attributeResult.factors.codeMatch !== true && attributeResult.factors.nameMatch === null) continue
+    const codeSimilarity = attributeResult.factors.codeSimilarity
+    const codeResembles =
+      codeSimilarity !== null && codeSimilarity >= CARD_MATCH_CODE_CANDIDATE_SIMILARITY
+    if (!codeResembles && attributeResult.factors.nameMatch === null) continue
     scored.push({
-      card: {
-        id: card.id,
-        name: card.name,
-        code: card.code,
-        price: card.price,
-        imageUrl: card.imageUrl,
-        ipName: card.ipName,
-        seriesName: card.seriesName,
-        rarityName: card.rarityName,
-      },
+      card: candidateCard(card),
       score: round(attributeResult.score),
       visualScore: 0,
       attributeScore: round(attributeResult.score),
@@ -328,13 +403,15 @@ export function matchCardAttributesAgainstLibrary(
   const margin = top && second ? round(top.score - second.score) : top ? 1 : 0
   let decision: CardMatchDecision = 'no_match'
   if (top) {
+    const codeExact =
+      top.factors.codeSimilarity !== null &&
+      top.factors.codeSimilarity >= CARD_MATCH_CODE_EXACT_SIMILARITY
     const autoMatch =
-      !top.factors.hardRejected &&
-      top.factors.codeMatch === true &&
+      codeExact &&
       top.factors.nameMatch !== null &&
+      top.factors.seriesMatch !== false &&
       margin >= 0.02
-    if (autoMatch) decision = 'auto_match'
-    else if (top.factors.codeMatch === true || top.factors.nameMatch !== null) decision = 'needs_review'
+    decision = autoMatch ? 'auto_match' : 'needs_review'
   }
   return {
     decision,

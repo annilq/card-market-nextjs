@@ -362,7 +362,7 @@
 
 - 主项目新增集合 `market-sources`（来源唯一键 `sourceKey`、名称、来源类型市场 / 当地、抓取类型、目标、启用）与 `market-observations`（幂等键 `idempotencyKey`、来源关系、原链接、发布时间、图序号 / 卡序号、全部清洗后属性、证据 / 置信度 / 属性状态、可选 `sourceFingerprint`、归属卡牌、归属方式 `none | auto | manual`、匹配结论 / 分数 / 候选与同步时间）。不保存原帖全文与第三方图片。
 - 同步接口 `POST /api/market-observations/sync`，`Authorization: Bearer $MARKET_SYNC_TOKEN`；请求体 `{ source, items }`，一次最多 200 条；按 `sourceKey` upsert 行情源、按 `idempotencyKey` upsert 行情观测并返回逐条结果（`created | updated`、`observationId`、`cardId`、`cardLinkSource`、`matchDecision` 等）。
-- 主项目负责正式卡牌匹配：条目带有效 `cfp-v1` 指纹时先做视觉 + 属性匹配，无匹配或未带指纹时走纯属性匹配（编号 + 卡名，冲突硬拒绝）；仅 `auto_match` 自动归属卡牌。观测已人工改绑（`cardLinkSource = manual`）时，再同步保留人工归属、不覆盖。
+- 主项目负责正式卡牌匹配：条目带有效 `cfp-v1` 指纹时先做视觉 + 属性匹配，无匹配或未带指纹时走纯属性匹配（编号相似度 + 卡名等）；编号只作为相似度信号，不是唯一标识，不同系列可以有相同编号，编号不一致也不硬拒绝高视觉相似候选；仅 `auto_match` 自动归属卡牌。观测已人工改绑（`cardLinkSource = manual`）时，再同步保留人工归属、不覆盖。
 - 采集项目在 `draft_observations` 保存 `source_fingerprint`（由解析 / 重算匹配时生成），草稿编辑后同步状态重置为 `unsynced`；通过 CLI（`npm run sync`）或后台「同步到主项目」把未同步 / 同步失败草稿经 API 幂等同步，成功后标记 `synced`，失败保存 `sync_error` 供重试。
 
 ## Open Questions
