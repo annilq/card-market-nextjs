@@ -96,9 +96,75 @@ export interface CardMatchResult {
 export const CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD = 0.78
 export const CARD_MATCH_AUTO_VISUAL_THRESHOLD = 0.9
 export const CARD_MATCH_AUTO_MARGIN = 0.04
+export const CARD_MATCH_VISUAL_WEIGHT = 0.9
+export const CARD_MATCH_PRICE_WEIGHT = 0.1
 export const CARD_MATCH_CODE_CANDIDATE_SIMILARITY = 0.25
 export const CARD_MATCH_CODE_STRONG_SIMILARITY = 0.8
 export const CARD_MATCH_CODE_EXACT_SIMILARITY = 0.99
+
+export interface CardMatchTuning {
+  /** 进入候选列表所需的最低图片指纹相似度。 */
+  candidateVisualThreshold: number
+  /** 自动匹配所需的最低图片指纹相似度。 */
+  autoVisualThreshold: number
+  /** 第一名与第二名总分差达到该值才允许自动匹配。 */
+  autoMargin: number
+  /** 总分中图片相似度的相对权重。 */
+  visualWeight: number
+  /** 总分中价格相似度的相对权重。 */
+  priceWeight: number
+}
+
+export const DEFAULT_CARD_MATCH_TUNING: CardMatchTuning = {
+  candidateVisualThreshold: CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD,
+  autoVisualThreshold: CARD_MATCH_AUTO_VISUAL_THRESHOLD,
+  autoMargin: CARD_MATCH_AUTO_MARGIN,
+  visualWeight: CARD_MATCH_VISUAL_WEIGHT,
+  priceWeight: CARD_MATCH_PRICE_WEIGHT,
+}
+
+function tuningNumber(raw: unknown, key: keyof CardMatchTuning): number | string {
+  if (raw === undefined || raw === null) return DEFAULT_CARD_MATCH_TUNING[key]
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return `${key} 必须是有效数字`
+  return raw
+}
+
+export function parseCardMatchTuning(
+  raw: unknown,
+): { ok: true; tuning: CardMatchTuning } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) {
+    return { ok: true, tuning: { ...DEFAULT_CARD_MATCH_TUNING } }
+  }
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: 'tuning 必须是对象' }
+  }
+  const record = raw as Record<string, unknown>
+  const values: Partial<Record<keyof CardMatchTuning, number>> = {}
+  for (const key of Object.keys(DEFAULT_CARD_MATCH_TUNING) as Array<keyof CardMatchTuning>) {
+    const parsed = tuningNumber(record[key], key)
+    if (typeof parsed === 'string') return { ok: false, error: parsed }
+    values[key] = parsed
+  }
+  const tuning: CardMatchTuning = {
+    candidateVisualThreshold: values.candidateVisualThreshold!,
+    autoVisualThreshold: values.autoVisualThreshold!,
+    autoMargin: values.autoMargin!,
+    visualWeight: values.visualWeight!,
+    priceWeight: values.priceWeight!,
+  }
+  for (const [key, value] of Object.entries(tuning) as Array<[keyof CardMatchTuning, number]>) {
+    if (value < 0 || value > 1) {
+      return { ok: false, error: `${key} 必须在 0 到 1 之间` }
+    }
+  }
+  if (tuning.autoVisualThreshold < tuning.candidateVisualThreshold) {
+    return { ok: false, error: 'autoVisualThreshold 不能低于 candidateVisualThreshold' }
+  }
+  if (tuning.visualWeight + tuning.priceWeight <= 0) {
+    return { ok: false, error: 'visualWeight 与 priceWeight 不能同时为 0' }
+  }
+  return { ok: true, tuning }
+}
 
 function round(value: number, digits = 3): number {
   const factor = 10 ** digits
@@ -306,18 +372,18 @@ function buildAttributeFactors(
   }
 }
 
-export const CARD_MATCH_VISUAL_WEIGHT = 0.9
-export const CARD_MATCH_PRICE_WEIGHT = 0.1
-
 /** 卡牌库匹配只看图片指纹相似度与价格，属性因子仅保留为诊断信息，不参与打分。 */
 function combineMatchScore(
   visualScore: number | null,
   priceSimilarity: number | null,
+  tuning: CardMatchTuning,
 ): number {
   if (visualScore === null) return 0
   if (priceSimilarity === null) return round(visualScore)
+  const totalWeight = tuning.visualWeight + tuning.priceWeight
+  if (totalWeight <= 0) return round(visualScore)
   return round(
-    visualScore * CARD_MATCH_VISUAL_WEIGHT + priceSimilarity * CARD_MATCH_PRICE_WEIGHT,
+    (visualScore * tuning.visualWeight + priceSimilarity * tuning.priceWeight) / totalWeight,
   )
 }
 
@@ -355,7 +421,9 @@ function candidateCard(card: CardLibraryEntry): CardMatchCandidate['card'] {
 export function matchCardAgainstLibrary(
   request: VisualCardMatchRequestItem,
   library: readonly CardLibraryEntry[],
+  tuningInput?: Partial<CardMatchTuning>,
 ): CardMatchResult {
+  const tuning: CardMatchTuning = { ...DEFAULT_CARD_MATCH_TUNING, ...(tuningInput ?? {}) }
   const scored: CardMatchCandidate[] = []
   for (const card of library) {
     if (card.fingerprints.length === 0) continue
@@ -376,9 +444,9 @@ export function matchCardAgainstLibrary(
     if (bestSimilarity === null) continue
     const visualScore = Math.max(0, bestVisual)
     const attributeResult = buildAttributeFactors(request.attributes, card)
-    const score = combineMatchScore(visualScore, attributeResult.factors.priceSimilarity)
+    const score = combineMatchScore(visualScore, attributeResult.factors.priceSimilarity, tuning)
     // 属性（卡名 / 编号 / 系列 / 罕贵）不参与候选与判定，只按图片指纹相似度召回。
-    const qualifies = visualScore >= CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD
+    const qualifies = visualScore >= tuning.candidateVisualThreshold
     if (!qualifies) continue
     scored.push({
       card: candidateCard(card),
@@ -399,8 +467,8 @@ export function matchCardAgainstLibrary(
     const priceRequiresConfirmation = top.priceCheck?.status === 'far'
     const autoMatch =
       !priceRequiresConfirmation &&
-      top.visualScore >= CARD_MATCH_AUTO_VISUAL_THRESHOLD &&
-      margin >= CARD_MATCH_AUTO_MARGIN
+      top.visualScore >= tuning.autoVisualThreshold &&
+      margin >= tuning.autoMargin
     decision = autoMatch ? 'auto_match' : 'needs_review'
   }
   return {

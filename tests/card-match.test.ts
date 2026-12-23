@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  DEFAULT_CARD_MATCH_TUNING,
   matchCardAgainstLibrary,
   matchCardAttributesAgainstLibrary,
   parseCardMatchRequest,
+  parseCardMatchTuning,
   resolveCardMatchImageUrl,
   type CardLibraryEntry,
 } from '../src/lib/card-match'
@@ -259,6 +261,106 @@ test('price similarity participates in ranking when visual and attribute signals
     (result.candidates[0]?.factors.priceSimilarity ?? 0) >
       (result.candidates[1]?.factors.priceSimilarity ?? 0),
   )
+})
+
+
+test('parseCardMatchTuning defaults, validates ranges and requires ordered thresholds', () => {
+  const defaults = parseCardMatchTuning(undefined)
+  assert.equal(defaults.ok, true)
+  if (defaults.ok) assert.deepEqual(defaults.tuning, DEFAULT_CARD_MATCH_TUNING)
+
+  const partial = parseCardMatchTuning({ autoMargin: 0.02 })
+  assert.equal(partial.ok, true)
+  if (partial.ok) {
+    assert.equal(partial.tuning.autoMargin, 0.02)
+    assert.equal(partial.tuning.candidateVisualThreshold, DEFAULT_CARD_MATCH_TUNING.candidateVisualThreshold)
+  }
+
+  const badType = parseCardMatchTuning({ autoMargin: '0.02' })
+  assert.equal(badType.ok, false)
+  const outOfRange = parseCardMatchTuning({ candidateVisualThreshold: 1.2 })
+  assert.equal(outOfRange.ok, false)
+  const inverted = parseCardMatchTuning({ candidateVisualThreshold: 0.9, autoVisualThreshold: 0.8 })
+  assert.equal(inverted.ok, false)
+  if (!inverted.ok) assert.match(inverted.error, /不能低于/)
+  const zeroWeights = parseCardMatchTuning({ visualWeight: 0, priceWeight: 0 })
+  assert.equal(zeroWeights.ok, false)
+})
+
+test('candidate and auto visual thresholds are tunable', () => {
+  const baseFingerprint: CardImageFingerprint = {
+    ...fingerprint,
+    palette: Array.from({ length: 48 }, () => 0),
+  }
+  const whitePaletteFingerprint: CardImageFingerprint = {
+    ...fingerprint,
+    palette: Array.from({ length: 48 }, () => 255),
+  }
+  const visualLibrary: CardLibraryEntry[] = [
+    { ...library[0]!, id: 51, fingerprints: [baseFingerprint] },
+  ]
+  const request = { fingerprint: whitePaletteFingerprint, attributes: {} }
+
+  const strict = matchCardAgainstLibrary(request, visualLibrary)
+  assert.equal(strict.decision, 'no_match')
+  assert.equal(strict.top, null)
+
+  const candidate = matchCardAgainstLibrary(request, visualLibrary, {
+    candidateVisualThreshold: 0.7,
+    autoVisualThreshold: 0.8,
+  })
+  assert.equal(candidate.top?.card.id, 51)
+  assert.equal(candidate.top?.visualScore, 0.75)
+  assert.equal(candidate.decision, 'needs_review')
+
+  const auto = matchCardAgainstLibrary(request, visualLibrary, {
+    candidateVisualThreshold: 0.7,
+    autoVisualThreshold: 0.7,
+  })
+  assert.equal(auto.decision, 'auto_match')
+})
+
+test('auto margin threshold is tunable', () => {
+  const tiedLibrary: CardLibraryEntry[] = [
+    { ...library[0]!, id: 61, fingerprints: [fingerprint] },
+    { ...library[0]!, id: 62, fingerprints: [fingerprint] },
+  ]
+  const request = { fingerprint, attributes: {} }
+
+  const strict = matchCardAgainstLibrary(request, tiedLibrary)
+  assert.equal(strict.margin, 0)
+  assert.equal(strict.decision, 'needs_review')
+
+  const relaxed = matchCardAgainstLibrary(request, tiedLibrary, { autoMargin: 0 })
+  assert.equal(relaxed.decision, 'auto_match')
+})
+
+test('visual and price weights are tunable and normalized', () => {
+  const priceLibrary: CardLibraryEntry[] = [
+    { ...library[0]!, id: 71, price: 100, fingerprints: [fingerprint] },
+    { ...library[0]!, id: 72, price: 300, fingerprints: [fingerprint] },
+  ]
+  const request = { fingerprint, attributes: { price: 100 } }
+
+  const defaultResult = matchCardAgainstLibrary(request, priceLibrary)
+  assert.equal(defaultResult.top?.card.id, 71)
+  assert.ok(defaultResult.margin > 0)
+  assert.equal(defaultResult.decision, 'auto_match')
+
+  const visualOnly = matchCardAgainstLibrary(request, priceLibrary, {
+    visualWeight: 1,
+    priceWeight: 0,
+  })
+  assert.equal(visualOnly.margin, 0)
+  assert.equal(visualOnly.decision, 'needs_review')
+
+  const scaled = matchCardAgainstLibrary(request, priceLibrary, {
+    visualWeight: 1.8,
+    priceWeight: 0.2,
+  })
+  assert.equal(scaled.top?.score, defaultResult.top?.score)
+  assert.equal(scaled.margin, defaultResult.margin)
+  assert.equal(scaled.decision, defaultResult.decision)
 })
 
 test('card match image URLs prefer the configured public site origin over the internal request host', () => {
