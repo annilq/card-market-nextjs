@@ -124,6 +124,15 @@ services:
       - app
 
 networks:
+  # 默认网络同样要用低 MTU：VPS 物理网卡 MTU 是 1442，Docker bridge 默认 1500，
+  # app 容器里访问 B2 / 外部 HTTPS 会出现 TCP 能连上但 TLS 握手包被丢、8 秒后超时。
+  # 2026-12-24 实测 app 容器（MTU 1500）访问 B2 挂起 16 秒后 reset；同一镜像换
+  # MTU 1400 网络 0.4 秒返回。改这里后需要 `docker compose down && up -d`
+  # 重建网络才生效（命名卷 media 不受影响）。
+  default:
+    driver: bridge
+    driver_opts:
+      com.docker.network.driver.mtu: '1400'
   uptime_net:
     driver: bridge
     driver_opts:

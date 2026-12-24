@@ -296,11 +296,16 @@ export default buildConfig({
     ...(process.env.S3_BUCKET
       ? [
           s3Storage({
-            collections: { media: { prefix: 'media' } },
+            // signedDownloads 必须写在集合配置里：@payloadcms/storage-s3 的
+            // resolveSignedDownloads 只在该集合没有传对象、或对象里显式声明时
+            // 才读取顶层开关；集合传了 `{ prefix: 'media' }` 却没写它，
+            // 会被解析成 false，顶层 signedDownloads 完全不生效。
+            // 结果就是读图改为 app 容器去 B2 headObject/getObject，VPS 到 B2
+            // 一旦丢包就整批 500（2026-12-24 生产图片 500 的根因之一）。
+            collections: { media: { prefix: 'media', signedDownloads: true } },
             bucket: process.env.S3_BUCKET,
             // 私有桶 + 签名下载：/api/media/file/<filename> 由服务端签发临时 URL 并 302 重定向给浏览器，
             // 因此桶无需设为 Public、也无需绑定信用卡。clientUploads 的直传本身就是签名 URL，不受影响。
-            signedDownloads: true,
             // 浏览器直传桶，绕开 Vercel serverless 4.5MB 请求体上限（后台上传大图用）
             clientUploads: true,
             config: s3Config,
