@@ -4,6 +4,15 @@ import {
   isCardImageFingerprint,
   type CardImageFingerprint,
 } from './card-image-fingerprint'
+import {
+  createCardAttributeFingerprint,
+  normalizeAttributeText,
+  normalizeCardAttributeMarker,
+  type CardAttributeDimension,
+  type CardAttributeFingerprint,
+  type CardAttributeMarkerFingerprint,
+  type CardConfirmedAttributeBinding,
+} from './card-attribute-fingerprint'
 
 export interface CardMatchAttributes {
   cardName?: string | null
@@ -15,13 +24,14 @@ export interface CardMatchAttributes {
   rarityNormalized?: string | null
   condition?: string | null
   price?: number | null
-  priceType?: string | null
 }
 
 export interface CardMatchRequestItem {
   /** 无可用的卡面图片 / 指纹时传 null，退化为纯属性匹配。 */
   fingerprint: CardImageFingerprint | null
   attributes: CardMatchAttributes
+  /** 从卡牌下方提取的标识指纹（PSA / 未開封 / 系列等），与图片指纹一起参与匹配。 */
+  attributeMarkers?: CardAttributeMarkerFingerprint[]
 }
 
 export interface VisualCardMatchRequestItem extends CardMatchRequestItem {
@@ -37,6 +47,8 @@ export interface CardLibraryEntry {
   ipName: string | null
   seriesName: string | null
   rarityName: string | null
+  cardStatusName?: string | null
+  subSeriesName?: string | null
   fingerprints: CardImageFingerprint[]
 }
 
@@ -57,6 +69,10 @@ export interface CardMatchFactors {
   nameMatch: CardNameMatch
   seriesMatch: boolean | null
   rarityMatch: boolean | null
+  /** 下方卡牌状态标识（如 PSA / 未開封 / 裸卡）与卡牌库 cardStatus 的匹配结果。 */
+  cardStatusMatch?: boolean | null
+  /** 所有可比较的标识（卡牌状态 / 系列）是否与卡牌库属性一致。 */
+  markerMatch?: boolean | null
   /** 价格相似度 0..1，由价格比例换算；任一侧缺少有效价格时为 null。 */
   priceSimilarity: number | null
 }
@@ -71,6 +87,8 @@ export interface CardMatchCandidate {
     ipName: string | null
     seriesName: string | null
     rarityName: string | null
+    cardStatusName?: string | null
+    subSeriesName?: string | null
   }
   score: number
   visualScore: number
@@ -98,6 +116,8 @@ export const CARD_MATCH_AUTO_VISUAL_THRESHOLD = 0.9
 export const CARD_MATCH_AUTO_MARGIN = 0.04
 export const CARD_MATCH_VISUAL_WEIGHT = 0.9
 export const CARD_MATCH_PRICE_WEIGHT = 0.1
+/** 未确认映射时，下方标识与库属性一致带来的小幅排序加成。 */
+export const CARD_MATCH_MARKER_WEIGHT = 0.05
 export const CARD_MATCH_CODE_CANDIDATE_SIMILARITY = 0.25
 export const CARD_MATCH_CODE_STRONG_SIMILARITY = 0.8
 export const CARD_MATCH_CODE_EXACT_SIMILARITY = 0.99
@@ -372,18 +392,40 @@ function buildAttributeFactors(
   }
 }
 
-/** 卡牌库匹配只看图片指纹相似度与价格，属性因子仅保留为诊断信息，不参与打分。 */
+/**
+ * 图片指纹相似度与价格相似度合成总分；当草稿带有下方标识指纹时，
+ * 标识与库属性的一致性以较小权重一起归一化计入总分。
+ */
 function combineMatchScore(
   visualScore: number | null,
   priceSimilarity: number | null,
   tuning: CardMatchTuning,
+  markerScore: number | null = null,
 ): number {
   if (visualScore === null) return 0
-  if (priceSimilarity === null) return round(visualScore)
-  const totalWeight = tuning.visualWeight + tuning.priceWeight
+  if (markerScore === null) {
+    if (priceSimilarity === null) return round(visualScore)
+    const totalWeight = tuning.visualWeight + tuning.priceWeight
+    if (totalWeight <= 0) return round(visualScore)
+    return round(
+      (visualScore * tuning.visualWeight + priceSimilarity * tuning.priceWeight) / totalWeight,
+    )
+  }
+  const markerWeight = CARD_MATCH_MARKER_WEIGHT
+  if (priceSimilarity === null) {
+    const totalWeight = tuning.visualWeight + markerWeight
+    if (totalWeight <= 0) return round(visualScore)
+    return round(
+      (visualScore * tuning.visualWeight + markerScore * markerWeight) / totalWeight,
+    )
+  }
+  const totalWeight = tuning.visualWeight + tuning.priceWeight + markerWeight
   if (totalWeight <= 0) return round(visualScore)
   return round(
-    (visualScore * tuning.visualWeight + priceSimilarity * tuning.priceWeight) / totalWeight,
+    (visualScore * tuning.visualWeight +
+      priceSimilarity * tuning.priceWeight +
+      markerScore * markerWeight) /
+      totalWeight,
   )
 }
 
@@ -415,6 +457,206 @@ function candidateCard(card: CardLibraryEntry): CardMatchCandidate['card'] {
     ipName: card.ipName,
     seriesName: card.seriesName,
     rarityName: card.rarityName,
+    cardStatusName: card.cardStatusName ?? null,
+    subSeriesName: card.subSeriesName ?? null,
+  }
+}
+
+function cardAttributeValue(
+  card: CardLibraryEntry,
+  dimension: CardAttributeDimension,
+): string | null {
+  switch (dimension) {
+    case 'ip':
+      return card.ipName ?? null
+    case 'cardStatus':
+      return card.cardStatusName ?? null
+    case 'series':
+      return card.seriesName ?? null
+    case 'subSeries':
+      return card.subSeriesName ?? null
+    case 'rarity':
+      return card.rarityName ?? null
+  }
+}
+
+function buildCardAttributeFingerprints(card: CardLibraryEntry): CardAttributeFingerprint[] {
+  const result: CardAttributeFingerprint[] = []
+  for (const dimension of ['ip', 'series', 'subSeries', 'rarity', 'cardStatus'] as const) {
+    const value = cardAttributeValue(card, dimension)
+    if (!value) continue
+    const fingerprint = createCardAttributeFingerprint(dimension, value)
+    if (fingerprint) result.push(fingerprint)
+  }
+  return result
+}
+
+interface ConfirmedMarkerAttributeMap {
+  byMarkerKey: Map<string, Map<string, CardAttributeFingerprint>>
+}
+
+function buildConfirmedMarkerAttributeMap(
+  bindings: readonly CardConfirmedAttributeBinding[],
+): ConfirmedMarkerAttributeMap {
+  const byMarkerKey = new Map<string, Map<string, CardAttributeFingerprint>>()
+  for (const binding of bindings) {
+    let attrs = byMarkerKey.get(binding.markerKey)
+    if (!attrs) {
+      attrs = new Map()
+      byMarkerKey.set(binding.markerKey, attrs)
+    }
+    attrs.set(binding.attribute.key, binding.attribute)
+  }
+  return { byMarkerKey }
+}
+
+interface DimensionRequirement {
+  keys: Set<string>
+  markers: CardAttributeMarkerFingerprint[]
+}
+
+interface MarkerRequirements {
+  byDimension: Map<CardAttributeDimension, DimensionRequirement>
+}
+
+function resolveMarkerRequirements(
+  markers: readonly CardAttributeMarkerFingerprint[],
+  map: ConfirmedMarkerAttributeMap,
+): MarkerRequirements {
+  const byDimension = new Map<CardAttributeDimension, DimensionRequirement>()
+  for (const marker of markers) {
+    const attrs = map.byMarkerKey.get(marker.key)
+    if (!attrs) continue
+    for (const attr of attrs.values()) {
+      let requirement = byDimension.get(attr.dimension)
+      if (!requirement) {
+        requirement = { keys: new Set(), markers: [] }
+        byDimension.set(attr.dimension, requirement)
+      }
+      requirement.keys.add(attr.key)
+      if (!requirement.markers.some((entry) => entry.key === marker.key)) {
+        requirement.markers.push(marker)
+      }
+    }
+  }
+  return { byDimension }
+}
+
+function cardSatisfiesRequirements(card: CardLibraryEntry, requirements: MarkerRequirements): boolean {
+  if (requirements.byDimension.size === 0) return true
+  const cardAttributes = buildCardAttributeFingerprints(card)
+  for (const [dimension, requirement] of requirements.byDimension) {
+    const cardAttribute = cardAttributes.find((entry) => entry.dimension === dimension)
+    if (cardAttribute && requirement.keys.has(cardAttribute.key)) continue
+    // 同一语义标识可能对应多个库属性值（例如「未開封」同时有プロモ未開封 / 未開封ボックス），
+    // 精确属性指纹未命中时再按标识语义兜底，避免误杀同一标识的其它库属性值。
+    const cardValue = cardAttributeValue(card, dimension)
+    const fallbackMatch =
+      dimension === 'cardStatus' &&
+      cardValue !== null &&
+      requirement.markers.some(
+        (marker) => markerMatchesAttributeValue(marker, cardValue) === true,
+      )
+    if (!fallbackMatch) return false
+  }
+  return true
+}
+
+function markerMatchesAttributeValue(
+  marker: CardAttributeMarkerFingerprint,
+  attributeValue: string,
+): boolean | null {
+  if (marker.dimension === null) return null
+  const normalized = normalizeAttributeText(attributeValue)
+  if (normalized === '') return null
+  if (marker.dimension === 'cardStatus') {
+    switch (marker.canonical) {
+      case 'psa':
+        return (
+          normalized.includes('psa') ||
+          normalized.includes('鑑定') ||
+          normalized.includes('鑑定品') ||
+          normalized.includes('bgs') ||
+          normalized.includes('cgc') ||
+          normalized.includes('ars')
+        )
+      case 'unopened':
+        return (
+          normalized.includes('未開封') ||
+          normalized.includes('未开封') ||
+          normalized.includes('未開') ||
+          normalized.includes('unopened')
+        )
+      case 'raw':
+        return (
+          normalized.includes('シングル') ||
+          normalized.includes('裸卡') ||
+          normalized.includes('raw') ||
+          normalized.includes('single')
+        )
+      case 'pack':
+        return normalized.includes('パック') || normalized.includes('pack')
+      default:
+        return null
+    }
+  }
+  if (marker.dimension === 'series') {
+    if (normalized === marker.canonical) return true
+    if (
+      marker.canonical.length >= 2 &&
+      (normalized.includes(marker.canonical) || marker.canonical.includes(normalized))
+    ) {
+      return true
+    }
+    return false
+  }
+  if (marker.dimension === 'rarity') {
+    if (normalized === marker.canonical) return true
+    const promoLike = (text: string): boolean => text.includes('promo') || text.includes('プロモ');
+    if (promoLike(normalized) && promoLike(marker.canonical)) return true
+    return false
+  }
+  if (marker.dimension === 'ip') {
+    return (
+      normalized === marker.canonical ||
+      (marker.canonical.length >= 2 &&
+        (normalized.includes(marker.canonical) || marker.canonical.includes(normalized)))
+    )
+  }
+  return normalized === marker.canonical
+}
+
+interface MarkerEvaluation {
+  score: number | null
+  markerMatch: boolean | null
+  cardStatusMatch: boolean | null
+}
+
+function evaluateMarkers(
+  card: CardLibraryEntry,
+  markers: readonly CardAttributeMarkerFingerprint[],
+): MarkerEvaluation {
+  let evaluated = 0
+  let matched = 0
+  let statusEvaluated = 0
+  let statusMatched = 0
+  for (const marker of markers) {
+    if (marker.dimension === null) continue
+    const value = cardAttributeValue(card, marker.dimension)
+    if (!value) continue
+    const match = markerMatchesAttributeValue(marker, value)
+    if (match === null) continue
+    evaluated += 1
+    if (match) matched += 1
+    if (marker.dimension === 'cardStatus') {
+      statusEvaluated += 1
+      if (match) statusMatched += 1
+    }
+  }
+  return {
+    score: evaluated > 0 ? matched / evaluated : null,
+    markerMatch: evaluated > 0 ? matched === evaluated : null,
+    cardStatusMatch: statusEvaluated > 0 ? statusMatched === statusEvaluated : null,
   }
 }
 
@@ -422,11 +664,16 @@ export function matchCardAgainstLibrary(
   request: VisualCardMatchRequestItem,
   library: readonly CardLibraryEntry[],
   tuningInput?: Partial<CardMatchTuning>,
+  attributeBindings: readonly CardConfirmedAttributeBinding[] = [],
 ): CardMatchResult {
   const tuning: CardMatchTuning = { ...DEFAULT_CARD_MATCH_TUNING, ...(tuningInput ?? {}) }
+  const markers = request.attributeMarkers ?? []
+  const confirmedMap = buildConfirmedMarkerAttributeMap(attributeBindings)
+  const requirements = resolveMarkerRequirements(markers, confirmedMap)
   const scored: CardMatchCandidate[] = []
   for (const card of library) {
     if (card.fingerprints.length === 0) continue
+    if (!cardSatisfiesRequirements(card, requirements)) continue
     let bestSimilarity: CardMatchCandidate['similarity'] | null = null
     let bestVisual = -1
     for (const fingerprint of card.fingerprints) {
@@ -444,21 +691,40 @@ export function matchCardAgainstLibrary(
     if (bestSimilarity === null) continue
     const visualScore = Math.max(0, bestVisual)
     const attributeResult = buildAttributeFactors(request.attributes, card)
-    const score = combineMatchScore(visualScore, attributeResult.factors.priceSimilarity, tuning)
-    // 属性（卡名 / 编号 / 系列 / 罕贵）不参与候选与判定，只按图片指纹相似度召回。
+    const markerResult = evaluateMarkers(card, markers)
+    const score = combineMatchScore(
+      visualScore,
+      attributeResult.factors.priceSimilarity,
+      tuning,
+      markerResult.score,
+    )
+    // 有图片指纹时，图片与下方标识指纹共同决定候选；已确认的标识映射会先过滤属性维度。
     const qualifies = visualScore >= tuning.candidateVisualThreshold
     if (!qualifies) continue
     scored.push({
       card: candidateCard(card),
       score: round(score),
       visualScore: round(visualScore),
-      attributeScore: round(attributeResult.score),
+      attributeScore:
+        markerResult.score === null
+          ? round(attributeResult.score)
+          : round(markerResult.score),
       similarity: bestSimilarity,
-      factors: attributeResult.factors,
+      factors: {
+        ...attributeResult.factors,
+        cardStatusMatch: markerResult.cardStatusMatch,
+        markerMatch: markerResult.markerMatch,
+      },
       priceCheck: attributeResult.priceCheck,
     })
   }
-  scored.sort((a, b) => b.score - a.score || a.card.id - b.card.id)
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score
+    if (markers.length > 0 && b.attributeScore !== a.attributeScore) {
+      return b.attributeScore - a.attributeScore
+    }
+    return a.card.id - b.card.id
+  })
   const top = scored[0] ?? null
   const second = scored[1] ?? null
   const margin = top && second ? round(top.score - second.score) : top ? 1 : 0
@@ -524,10 +790,90 @@ export function parseCardMatchRequest(body: unknown): {
     if (record.attributes == null || typeof record.attributes !== 'object' || Array.isArray(record.attributes)) {
       return { ok: false, error: `items[${i}].attributes 必须是对象` }
     }
+    let attributeMarkers: CardAttributeMarkerFingerprint[] = []
+    if (record.attributeMarkers !== undefined) {
+      if (!Array.isArray(record.attributeMarkers)) {
+        return { ok: false, error: `items[${i}].attributeMarkers 必须是数组` }
+      }
+      if (record.attributeMarkers.length > 20) {
+        return { ok: false, error: `items[${i}].attributeMarkers 一次最多 20 个` }
+      }
+      for (let j = 0; j < record.attributeMarkers.length; j += 1) {
+        const marker = normalizeCardAttributeMarker(record.attributeMarkers[j])
+        if (!marker) {
+          return { ok: false, error: `items[${i}].attributeMarkers[${j}] 格式无效` }
+        }
+        attributeMarkers.push(marker)
+      }
+    }
     items.push({
       fingerprint,
       attributes: record.attributes as CardMatchAttributes,
+      ...(attributeMarkers.length > 0 ? { attributeMarkers } : {}),
     })
   }
   return { ok: true, items }
+}
+
+export interface CardMatchConfirmRequest {
+  cardId: number
+  fingerprint: CardImageFingerprint
+  attributeMarkers: CardAttributeMarkerFingerprint[]
+}
+
+export function parseCardMatchConfirmRequest(
+  body: unknown,
+): { ok: true; request: CardMatchConfirmRequest } | { ok: false; error: string } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { ok: false, error: '请求体必须是 JSON 对象' }
+  }
+  const record = body as Record<string, unknown>
+  const rawCardId = record.cardId
+  const cardId =
+    typeof rawCardId === 'number'
+      ? rawCardId
+      : typeof rawCardId === 'string' && /^\d+$/.test(rawCardId.trim())
+        ? Number(rawCardId.trim())
+        : Number.NaN
+  if (!Number.isInteger(cardId) || cardId <= 0) {
+    return { ok: false, error: 'cardId 必须是正整数' }
+  }
+  if (!isCardImageFingerprint(record.fingerprint)) {
+    return { ok: false, error: 'fingerprint 格式无效' }
+  }
+  if (record.fingerprint.version !== CARD_FINGERPRINT_VERSION) {
+    return {
+      ok: false,
+      error: `fingerprint.version 不受支持：${record.fingerprint.version}`,
+    }
+  }
+  const fingerprint = record.fingerprint
+  let attributeMarkers: CardAttributeMarkerFingerprint[] = []
+  if (record.attributeMarkers !== undefined) {
+    if (!Array.isArray(record.attributeMarkers)) {
+      return { ok: false, error: 'attributeMarkers 必须是数组' }
+    }
+    if (record.attributeMarkers.length > 20) {
+      return { ok: false, error: 'attributeMarkers 一次最多 20 个' }
+    }
+    for (let i = 0; i < record.attributeMarkers.length; i += 1) {
+      const marker = normalizeCardAttributeMarker(record.attributeMarkers[i])
+      if (!marker) return { ok: false, error: `attributeMarkers[${i}] 格式无效` }
+      attributeMarkers.push(marker)
+    }
+  }
+  return {
+    ok: true,
+    request: {
+      cardId,
+      fingerprint: {
+        version: fingerprint.version,
+        artPHash: fingerprint.artPHash,
+        artDHash: fingerprint.artDHash,
+        fullPHash: fingerprint.fullPHash,
+        palette: [...fingerprint.palette],
+      },
+      attributeMarkers,
+    },
+  }
 }

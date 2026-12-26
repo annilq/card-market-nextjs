@@ -1,5 +1,6 @@
 import type { CollectionBeforeChangeHook } from 'payload'
 
+import { parseConfirmedCardFingerprints } from './card-confirmed-fingerprints'
 import {
   computeFingerprintForMedia,
   createMediaBytesReader,
@@ -81,7 +82,9 @@ export const refreshCardFingerprints: CollectionBeforeChangeHook = async ({
       const fingerprint = existingById.get(id) ?? fresh.get(id)
       if (fingerprint) fingerprints.push(fingerprint)
     }
-    current.imageFingerprints = fingerprints
+    // 人工确认写入的指纹不属于任何 media，刷新媒体指纹时必须保留。
+    const confirmed = parseConfirmedCardFingerprints(previous.imageFingerprints)
+    current.imageFingerprints = [...fingerprints, ...confirmed]
   } catch (error) {
     req.payload.logger.error({ err: error, cardId: previous.id ?? current.id }, '刷新卡牌视觉指纹失败')
   }

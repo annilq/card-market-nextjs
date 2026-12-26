@@ -22,6 +22,7 @@ import * as migration_20261220_000000_card_image_fingerprints from './20261220_0
 import * as migration_20261220_120000_market_observations from './20261220_120000_market_observations';
 import * as migration_20261220_150000_price_references from './20261220_150000_price_references';
 import * as migration_20261221_000000_image_upload_source_kind from './20261221_000000_image_upload_source_kind';
+import * as migration_20261224_000000_card_attribute_fingerprints from './20261224_000000_card_attribute_fingerprints';
 
 export const migrations = [
   {
@@ -143,5 +144,10 @@ export const migrations = [
     up: migration_20261221_000000_image_upload_source_kind.up,
     down: migration_20261221_000000_image_upload_source_kind.down,
     name: '20261221_000000_image_upload_source_kind',
+  },
+  {
+    up: migration_20261224_000000_card_attribute_fingerprints.up,
+    down: migration_20261224_000000_card_attribute_fingerprints.down,
+    name: '20261224_000000_card_attribute_fingerprints',
   },
 ];

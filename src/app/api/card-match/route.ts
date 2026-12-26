@@ -1,5 +1,3 @@
-import { timingSafeEqual } from 'node:crypto'
-
 import {
   CARD_MATCH_CANDIDATE_VISUAL_THRESHOLD,
   DEFAULT_CARD_MATCH_TUNING,
@@ -8,33 +6,18 @@ import {
   parseCardMatchRequest,
   parseCardMatchTuning,
 } from '@/lib/card-match'
-import { loadCardMatchLibrary } from '@/lib/card-match-library'
+import { authorizeCardMatchRequest } from '@/lib/card-match-auth'
+import {
+  loadCardMatchLibrary,
+  loadCardMatchLibraryData,
+} from '@/lib/card-match-library'
 import { CARD_FINGERPRINT_VERSION } from '@/lib/card-image-fingerprint'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-function authorized(request: Request): Response | null {
-  const expected = process.env.CARD_MATCH_TOKEN?.trim() ?? ''
-  if (expected === '') {
-    return Response.json(
-      { error: '卡牌匹配接口未配置 CARD_MATCH_TOKEN' },
-      { status: 503 },
-    )
-  }
-  const header = request.headers.get('authorization') ?? ''
-  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
-  const a = Buffer.from(token)
-  const b = Buffer.from(expected)
-  const match = a.length === b.length && timingSafeEqual(a, b)
-  if (!match) {
-    return Response.json({ error: '未授权' }, { status: 401 })
-  }
-  return null
-}
-
 export async function GET(request: Request): Promise<Response> {
-  const denied = authorized(request)
+  const denied = authorizeCardMatchRequest(request)
   if (denied) return denied
   const library = await loadCardMatchLibrary(request.url)
   return Response.json({
@@ -48,7 +31,7 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const denied = authorized(request)
+  const denied = authorizeCardMatchRequest(request)
   if (denied) return denied
   let body: unknown
   try {
@@ -62,14 +45,19 @@ export async function POST(request: Request): Promise<Response> {
   const parsedTuning = parseCardMatchTuning(rawTuning)
   if (!parsedTuning.ok) return Response.json({ error: parsedTuning.error }, { status: 400 })
 
-  const library = await loadCardMatchLibrary(request.url)
+  const { library, attributeBindings } = await loadCardMatchLibraryData(request.url)
   const results = parsed.items.map((item) =>
     item.fingerprint === null
       ? matchCardAttributesAgainstLibrary(item.attributes, library)
       : matchCardAgainstLibrary(
-          { fingerprint: item.fingerprint, attributes: item.attributes },
+          {
+            fingerprint: item.fingerprint,
+            attributes: item.attributes,
+            ...(item.attributeMarkers ? { attributeMarkers: item.attributeMarkers } : {}),
+          },
           library,
           parsedTuning.tuning,
+          attributeBindings,
         ),
   )
   return Response.json({

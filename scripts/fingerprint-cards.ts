@@ -7,6 +7,7 @@
 import configPromise from '@payload-config'
 import { getPayload, type Payload } from 'payload'
 
+import { parseConfirmedCardFingerprints } from '../src/lib/card-confirmed-fingerprints'
 import {
   computeFingerprintForMedia,
   createMediaBytesReader,
@@ -87,7 +88,7 @@ async function loadMediaRows(
 
 async function applyUpdates(
   pool: PgPool,
-  batch: Array<{ id: number; fingerprints: StoredCardFingerprint[] }>,
+  batch: Array<{ id: number; fingerprints: unknown[] }>,
 ): Promise<void> {
   if (batch.length === 0) return
   await pool.query(
@@ -207,7 +208,7 @@ async function main() {
   }
 
   let unchangedCount = 0
-  const updates: Array<{ id: number; fingerprints: StoredCardFingerprint[] }> = []
+  const updates: Array<{ id: number; fingerprints: unknown[] }> = []
   for (const { card, mediaIds } of cardMediaIds) {
     const fingerprints: StoredCardFingerprint[] = []
     for (const mediaId of mediaIds) {
@@ -215,16 +216,18 @@ async function main() {
       if (fingerprint) fingerprints.push(fingerprint)
     }
     const existing = parseStoredCardFingerprints(card.image_fingerprints)
+    const confirmed = parseConfirmedCardFingerprints(card.image_fingerprints)
+    const desired: unknown[] = [...fingerprints, ...confirmed]
     const raw = card.image_fingerprints
     const rawMatches =
       raw == null
-        ? fingerprints.length === 0
-        : Array.isArray(raw) && raw.length === existing.length
+        ? desired.length === 0
+        : Array.isArray(raw) && raw.length === desired.length
     if (rawMatches && storedFingerprintsEqual(fingerprints, existing)) {
       unchangedCount += 1
       continue
     }
-    updates.push({ id: card.id, fingerprints })
+    updates.push({ id: card.id, fingerprints: desired })
   }
 
   if (updates.length > 0) {

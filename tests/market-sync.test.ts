@@ -22,7 +22,6 @@ test('market sync accepts image-upload sources from the collector', () => {
           cardName: 'ピカチュウEX',
           collectorNo: '094/087',
           price: 800000,
-          priceType: 'buyback',
           currency: 'JPY',
         },
         evidence: {},
@@ -38,6 +37,7 @@ test('market sync accepts image-upload sources from the collector', () => {
   assert.equal(parsed.source.kind, 'image-upload')
   assert.equal(parsed.source.sourceType, 'market')
   assert.equal(parsed.items.length, 1)
+  assert.equal(parsed.items[0]!.attributes.priceType, 'buyback')
 })
 
 test('market sync still rejects unsupported source kinds', () => {

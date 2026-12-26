@@ -29,6 +29,8 @@ export interface MarketSyncSourceInput {
 }
 
 export interface MarketSyncAttributes extends CardMatchAttributes {
+  /** 兼容旧采集端；新采集端不传，统一按买取价格。 */
+  priceType?: MarketSyncPriceType
   era: string | null
   language: string | null
   year: number | null
@@ -166,7 +168,7 @@ export function parseMarketSyncRequest(body: unknown): {
 
     const rawAttributes = raw.attributes
     const rawPriceType = rawAttributes.priceType
-    let priceType: MarketSyncPriceType = 'unknown'
+    let priceType: MarketSyncPriceType = 'buyback'
     if (rawPriceType !== null && rawPriceType !== undefined && rawPriceType !== '') {
       if (
         typeof rawPriceType !== 'string' ||
@@ -292,7 +294,7 @@ function observationData(item: MarketSyncObservationInput) {
     artist: attributes.artist,
     condition: attributes.condition ?? null,
     price: attributes.price ?? null,
-    priceType: attributes.priceType ?? 'unknown',
+    priceType: attributes.priceType ?? 'buyback',
     currency: attributes.currency,
     evidence: item.evidence,
     confidence: item.confidence,

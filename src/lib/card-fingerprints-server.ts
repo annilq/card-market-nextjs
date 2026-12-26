@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3'
 
+import { isConfirmedCardFingerprint } from './card-confirmed-fingerprints'
 import {
   CARD_FINGERPRINT_VERSION,
   createCardImageFingerprint,
@@ -217,6 +218,7 @@ export function parseStoredCardFingerprints(value: unknown): StoredCardFingerpri
   for (const entry of value) {
     if (!entry || typeof entry !== 'object') continue
     const candidate = entry as Record<string, unknown>
+    if (isConfirmedCardFingerprint(entry)) continue
     if (typeof candidate.mediaId !== 'number') continue
     if (candidate.version !== CARD_FINGERPRINT_VERSION) continue
     if (!isCardImageFingerprint(candidate)) continue
